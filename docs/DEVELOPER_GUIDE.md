@@ -23,9 +23,17 @@ SeaTac-AI/
 ├── LICENSE                            Apache 2.0 (the README says MIT; see §6)
 ├── AI_USE.md                          How the team used AI tools (course rubric)
 ├── docs/                              Project Plan PDF, these guides, QUERY_EXAMPLES.md (from Fall 2025)
+│   ├── DB_SCHEMA.md                   ★ New `seatac` database: tables, columns, views, checks
+│   ├── DATA_CHANGES.md                Old sample vs the Port's updated export
+│   └── legacy/DB_SCHEMA_TEAM6.md      Team 6's `AIplane` schema (still used by the chatbot)
 └── src/
     ├── backend/
-    │   ├── app_optimized.py           ★ LIVE server (v8.0): Claude writes the SQL directly
+    │   ├── app_optimized.py           ★ LIVE server (v8.0). QUERY_MODE picks legacy / views / templates (§3)
+    │   ├── views_mode.py              Stage 1 (QUERY_MODE=views): AI-written SQL on the seatac views, checked, answer written in code
+    │   ├── templates.py               ★ Stage 2 (QUERY_MODE=templates): the tested queries + answer text for Port Q1–Q10
+    │   ├── intent.py                  ★ Stage 2: one AI call picks Q1–Q10 (JSON only), keyword match if the AI fails
+    │   ├── tests/                     Backend pytest suite (legacy unchanged, views mode, templates mode; no AI calls)
+    │   ├── .env.example               Template for src/backend/.env (copy it; never commit .env)
     │   ├── app.py                     Older server (v7.4): Modal CodeLlama writes SQL, Claude checks it
     │   ├── requirements.txt           Backend Python packages
     │   ├── Procfile, railway.json     Railway deployment (runs app_optimized)
@@ -36,11 +44,20 @@ SeaTac-AI/
     │   ├── generate_training_data.py  Makes the training data with Groq
     │   └── seatac_*training*.json(l)  507 training examples (4 formats)
     ├── database/
-    │   ├── data/AIplane.sql           ★ Schema + data. Import this
-    │   ├── data/field_mapping.xlsx    The Excel export the data came from
-    │   ├── scripts/db_manager.py      Excel → MySQL import tool (currently broken; see §2.5)
+    │   ├── data/AIplane.sql           Team 6's schema + data (old sample). The chatbot still uses this
+    │   ├── data/field_mapping.xlsx    The Excel extract the old data came from
+    │   ├── scripts/load_aerobahn.py   ★ Loads the Port's new export into the `seatac` database (rerunnable)
+    │   ├── scripts/check_seatac.py    Verifies `seatac`: counts, keys, exclusions, old vs new (no averages)
+    │   ├── scripts/build_aiplane_v2.py  New data in Team 6's old layout (`AIplane_v2`), for a fair baseline
+    │   ├── scripts/create_reader.py   Creates the read-only `seatac_reader` user (SELECT on the views only)
+    │   ├── tests/                     ★ Automated tests for `seatac` (pytest, §2.8)
+    │   ├── sql/seatac_views.sql       ★ The metric views (Samer's definitions)
+    │   ├── sql/question_queries.sql   ★ Reference SQL for Port Q1–Q10 with the ground-truth numbers (same logic as templates.py)
+    │   ├── metric_rules.yaml          ★ Metric definitions, groupings, limits; Q1–Q10 → metric
+    │   ├── requirements.txt           Packages for the database scripts
+    │   ├── scripts/db_manager.py      Old Excel → MySQL import tool (currently broken; see §2.5)
     │   ├── scripts/config.py          DB settings for db_manager
-    │   └── README.md, INSTALL.md      DB docs (partly out of date)
+    │   └── README.md, INSTALL.md      Old DB docs (describe `AIplane`)
     ├── frontend/
     │   ├── src/App.tsx                ★ Main UI: login, chat threads, sending questions
     │   ├── src/api/query.ts           ★ The only place that calls the backend
@@ -87,7 +104,7 @@ Then set `DB_USER=seatac_ro` and `DB_PASSWORD=...` in `src/backend/.env`.
 
 ### 2.3 Backend environment variables (full reference)
 
-These are **all** the variables the live server reads (`app_optimized.py:58-59`, `:1167-1171`). There's no template file.
+These are **all** the variables the live server reads (`app_optimized.py:58-59`, `:1167-1171`). A template with blank secrets is in `src/backend/.env.example`.
 
 ```env
 CLAUDE_API_KEY=sk-ant-...              # required
@@ -104,11 +121,25 @@ DB_NAME=AIplane                        # default AIplane; must match the case th
 ```env
 LLM_PROVIDER=gemini                  # default is claude
 GEMINI_API_KEY=...                   # from aistudio.google.com
-GEMINI_MODEL=gemini-2.5-flash        # optional; this is the default. Check it's still offered
+GEMINI_MODEL=gemini-3.6-flash        # optional; this is the default (gemini-2.5-flash was shut down 2026-10-16)
 ```
 
 - A small `GeminiClient` adapter in `app_optimized.py` mimics `client.messages.create(...)`, so the three call sites (greeting, SQL, summary) didn't change. It also needs `google-genai` (now in `requirements.txt`).
 - The prompts are still the Claude-tuned ones, and free-tier Gemini quotas are small (each question uses 2 calls).
+
+**Query mode and the read-only user (views and templates modes):**
+
+```env
+SEATAC_READER_PASSWORD=...           # in .env: password of seatac_reader (SELECT on the seatac views only)
+```
+
+```bash
+QUERY_MODE=templates                 # set on the command line, NOT in .env: legacy (default) | views | templates
+```
+
+- `legacy` is Team 6's chatbot on `DB_NAME`, unchanged. `views` is Stage 1: the AI writes SQL on the `seatac` views (`views_mode.py`). `templates` is Stage 2: the AI only picks one of the 10 Port questions and a tested query answers it (`templates.py`, `intent.py`). Anything else falls back to views mode.
+- Views and templates modes connect as `seatac_reader` to the `seatac` database, whatever `DB_USER` / `DB_NAME` say.
+- Keep `QUERY_MODE` out of `.env`. `app_optimized.py` calls `load_dotenv()` on import, which would put it back after `test_legacy_unchanged.py` removes it, and 5 tests fail.
 
 For the older `app.py` only: `MODAL_ENDPOINT=<url>` and `USE_MODAL_MODEL=true` (see §2.6).
 
@@ -127,6 +158,8 @@ Handy URLs while the backend runs:
 - Production build: `npm run build` writes to `src/frontend/build/`, and `npm run serve` serves it on `$PORT`.
 
 ### 2.5 Rebuilding the database from Excel (and why it currently fails)
+
+> This section is about Team 6's **old** `AIplane` import. For the Port's new export, use `load_aerobahn.py` ([§2.7](#27-the-ports-new-data-the-seatac-database)).
 
 You normally don't need this; just import `AIplane.sql`. But if you change the import logic:
 
@@ -152,9 +185,93 @@ This is only relevant if the team decides to revive it:
 
 ⚠️ This hasn't been run since March 2026. The docstrings still say `modal_codellama_finetune.py`, which is an old filename. Read [TECH_STACK.md → training data](TECH_STACK.md#training-data) for its limits.
 
+### 2.7 The Port's new data: the `seatac` database
+
+The Port's updated export (`August_8_and_9_2025_Anonymized.xlsx`, 1,061 legs) is **private and not in the repo**. Get it from the team privately (see [SETUP_GUIDE.md](SETUP_GUIDE.md#step-6-optional-load-the-ports-new-data-seatac)).
+
+```bash
+cd src/database
+python3.12 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+cd scripts
+python load_aerobahn.py --file /path/to/August_8_and_9_2025_Anonymized.xlsx   # or set SEATAC_DATA_FILE
+python check_seatac.py                                                         # counts, keys, exclusions (no averages)
+python build_aiplane_v2.py --file /path/to/...xlsx                             # optional: old-layout baseline DB
+```
+
+- **Rerunnable:** each script drops and rebuilds only its own database (`seatac` / `AIplane_v2`), and both refuse to touch `AIplane`. They read `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` from the environment or from `src/backend/.env`.
+- **What gets built:** `raw_flight_details` (every non-empty column), `flights` (SEA-side times only), `aircraft_types`, and the metric views. Full reference: [DB_SCHEMA.md](DB_SCHEMA.md). What changed from the old data: [DATA_CHANGES.md](DATA_CHANGES.md).
+- **Never commit** the Excel file or a dump of `seatac` / `AIplane_v2` (real tail numbers and transponder codes). `.gitignore` blocks the usual file names; check `git status` before committing anyway. The one exception is [`seatac_schema.sql`](seatac_schema.sql): structure only, no rows (§2.8).
+
+### 2.8 Testing
+
+`src/database/tests/` is a pytest suite for the `seatac` database. It needs MySQL running, the `seatac` database loaded (§2.7), and the private Excel file. It never calls an AI API and never touches `AIplane`, `AIplane_v2` or the chatbot.
+
+```bash
+cd src/database
+source venv/bin/activate          # pip install -r requirements.txt installs pytest
+pytest -q
+```
+
+- **Excel file:** read from `SEATAC_DATA_FILE`, else `August_8_and_9_2025_Anonymized.xlsx` at the repo root. Without it, the tests that need the file are skipped.
+- **Credentials:** `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` from the environment or `src/backend/.env`, like the loader. The security tests also need **`SEATAC_READER_PASSWORD`** in `src/backend/.env`: pick any strong password. The suite creates or resets the `seatac_reader` user with it (`scripts/create_reader.py`). Never hard-code it; a test fails if the password appears in any file git would commit.
+- **The tests change the database:** the reproducibility test reruns `load_aerobahn.py` twice, so `seatac` is rebuilt during the run. Only `seatac` is affected.
+- **Output:** after the usual pytest result, two extra sections: **PASS/FAIL by test** and **Counts**. They show matched/mismatched counts and the keys of any mismatch (flight_info_ids or hours), never metric averages or answers. Expected answers are calculated by hand by the team and must stay independent, so don't add tests that print them.
+
+| File | What it checks |
+|---|---|
+| `test_01_structure.py` | Primary keys, both foreign keys (`fk_flights_aircraft_type`, `fk_flights_raw`), NOT NULL key columns, `operation` limited to Arrival / Departure / Missed Approach, indexes on `operation`, `aircraft_type`, `runway`. The selection-timestamp index test is skipped on purpose (37 ms max on 1,061 rows; revisit with live data) |
+| `test_02_integrity.py` | Counts match the Excel file (1,061 / 525 / 535 / 1), unique key, every `flights` row has a raw row, the SEA-side rule, every time in `flights` and `raw_flight_details` identical to the Excel value |
+| `test_03_rules.py` | Every view against an **independent pandas recalculation** from the Excel file ([`tests/excel_expected.py`](../src/database/tests/excel_expected.py), following [CLIENT_CONFIRMED_RULES.md](CLIENT_CONFIRMED_RULES.md)), flight by flight: durations, exclusions, exclusion reasons, selection date and hour, hourly peaks and ranks |
+| `test_04_edge_cases.py` | Midnight crossings (Q2, Q4), missing-time reasons, QTA3199 included, missed approach flagged and not counted, a leg with no runway excluded from Q9 but counted in Q10, shared `flight_info_id` gives two legs, NULL weight class gives `weight_class_group` 'Unknown', NULL aircraft type gives `aircraft_type_group` 'Unknown', Light gives "No data", Q10 ties share a RANK, an event at exactly hh:00:00 falls in hour hh, the Port's Q4 example gives 76 s. Cases are found from the Excel file, not hard-coded |
+| `test_05_reproducibility.py` | Loader run twice: `CHECKSUM TABLE` and a hash of each view's ordered output are identical |
+| `test_06_determinism.py` | Each view query run twice returns the same rows in the same order |
+| `test_07_speed.py` | Each view query (all rows fetched) takes 500 ms or less (median of 3 runs) |
+| `test_08_security.py` | `seatac_reader` can read every view, can't read the tables or `AIplane`, and can't INSERT / UPDATE / DELETE / DROP / CREATE |
+| `test_09_privacy.py` | No view returns Registration, Mode S, ship number or source ID columns, or any of those values from the Excel file. `docs/seatac_schema.sql` has no INSERT statements |
+
+**Run part of the suite:** `pytest -q tests/test_03_rules.py`, or `pytest -q -k midnight`.
+
+**Backend tests** (`src/backend/tests/`, 174 tests). They need MySQL, the `seatac` database and `seatac_reader`, and **never call an AI API** (fake intent clients stand in for the AI):
+
+```bash
+cd src/backend && source venv/bin/activate
+PYTHONUTF8=1 python -m pytest -q
+```
+
+| File | What it checks |
+|---|---|
+| `test_legacy_unchanged.py` | Legacy mode behaves exactly like the committed code (snapshot in `legacy_snapshot.py`) |
+| `test_views_mode.py` | Stage 1: the SQL checks, the read-only connection, the answer text written in code |
+| `test_templates.py` | Stage 2: every Q1–Q10 number against `PRJ/TEN_GROUND_TRUTH_ANSWERS.md`; the same question gives the same SQL twice; values passed as `%s` parameters; invalid intents; another date gives "No data"; the answer layout; intent JSON validation; keyword routing for all 20 ground-truth phrasings; fallback to views mode labelled `ai_sql` |
+
+On Windows, `PYTHONUTF8=1` is required, otherwise `test_legacy_unchanged.py` fails decoding emoji in `git show` output. **When you change a template**, change `src/database/sql/question_queries.sql` the same way, and update the expected numbers in `test_templates.py` only from the ground-truth file, never from the SQL output.
+
+**When you change a view or a rule:** update `tests/excel_expected.py` from the rules document, not from the SQL, so the two stay independent. After adding a view, add it to `VIEWS` in `tests/conftest.py` (a test fails until you do).
+
+**Schema file for the ER diagram:** after a schema change, regenerate the structure-only export and check it has no data:
+
+```bash
+mysqldump --no-data --routines seatac > docs/seatac_schema.sql   # add -u/-p or a defaults file as needed
+grep -ci "^insert" docs/seatac_schema.sql                          # must print 0
+```
+
 ---
 
 ## 3. How a question flows through the system, end to end
+
+### The data layer (new) — not wired to the chatbot yet
+
+```
+ Port export (.xlsx, private) ──load_aerobahn.py──► MySQL `seatac`
+                                                       raw_flight_details → flights + aircraft_types → metric views
+                                                                                                      (rules: metric_rules.yaml)
+ Chatbot (below) ─────────────────────────────────► MySQL `AIplane`  (Team 6's old sample, unchanged)
+```
+
+⚠️ **The chatbot still queries Team 6's `AIplane` database.** The new `seatac` views are built and verified, but `app_optimized.py` doesn't use them yet. Switching means pointing `DB_NAME` at `seatac` *and* rewriting the prompt/SQL step to use the views and `metric_rules.yaml`, since the table names differ. `AIplane_v2` (the new data in the old layout) exists so the unchanged chatbot can be tested on the new data as a baseline.
+
+### The chatbot path
 
 This traces the **live** path (`app_optimized.py`). Line numbers are for commit `111fd5a`.
 
@@ -189,6 +306,23 @@ ChatMessage.tsx shows Markdown text + chart/table toggle (+ CSV/PNG export); the
 11. **Response** (`QueryResponse`, `:1134`): `success`, `message`, `data`, `chart`, `row_count`, `sql_queries`, `sql_source`, `output_format`, and so on. The generated SQL is returned but **not shown in the UI**.
 12. **Frontend displays it.** `query.ts` renames `data` to `tableData`. [`ChatMessage.tsx`](../src/frontend/src/components/ChatMessage.tsx) renders the message as Markdown, then shows a chart/table toggle. [`ChartVisualization.tsx`](../src/frontend/src/components/ChartVisualization.tsx) supports PNG export, and [`DataTableWithExport.tsx`](../src/frontend/src/components/DataTableWithExport.tsx) supports CSV export. The thread is saved to `localStorage`.
 
+### The templates-mode path (QUERY_MODE=templates, Stage 2)
+
+```
+handle_query ─► greeting check ─► SeaTacAgent._process_template_query
+                                     1. intent.parse(): 1 AI call -> {"question": "Q1".."Q10" | "other", "date"}
+                                        (AI error/quota -> keyword match; "other"/invalid JSON -> None)
+                                     2. templates.answer(qid, run, day): tested SQL with %s params, as seatac_reader
+                                     3. answer text written in code: headline, table, Sample, Definition, notes
+                                     None or IntentError ─► views mode (AI-written SQL), sql_source = "ai_sql"
+◄── same JSON as other modes + metric, definition, included_count, excluded; sql_source = "template", use_case = "Q1".."Q10"
+```
+
+- The answer text uses the same layout as views mode (`views_mode.build_answer`), plus one headline sentence.
+- The default day is 2025-08-08 (`templates.DEFAULT_DAY`). Any other date answers "No data for <date>".
+- Team rules chosen 2026-11-14: Q7 selects the day by the proxy `selection_time` (1,053 flights), and Q10 uses `v_peak_hours`, which counts the take-off with no runway (19:00 = 58). See [STAGE2_CHANGES.md §4](STAGE2_CHANGES.md#4-decisions-we-made-and-why).
+- Why and what is still open: [STAGE2_CHANGES.md](STAGE2_CHANGES.md).
+
 **Other endpoints:** `GET /` (version info), `GET /api/health` (Claude and DB status), `GET /docs` (FastAPI's automatic docs). The Fall 2025 endpoints `/api/stats` and `/api/db/*` **no longer exist**, although the README still lists `/api/stats`.
 
 ---
@@ -203,15 +337,15 @@ Status comes from reading the code and checking data facts, **not from running t
 - Charts can switch between bar, line and pie; download as PNG (chart only, high-res, or with the summary text); and copy to the clipboard.
 - Tables can be searched, sorted and paged, and exported to CSV.
 - The whole question → Claude SQL → MySQL → Claude summary pipeline, for questions Claude can express using the event names it's told about.
-- Taxi-in by aircraft type (Q1) and taxi-out by hour (Q2). These have prompt examples *and* fallback templates, and the data supports them (see [DB_SCHEMA.md → Data quality](DB_SCHEMA.md#data-quality-facts)).
+- Taxi-in by aircraft type (Q1) and taxi-out by hour (Q2). These have prompt examples *and* fallback templates, and the data supports them (see [Team 6 schema → Data quality](legacy/DB_SCHEMA_TEAM6.md#data-quality-facts)).
 - Health endpoint, the auto-generated `/docs`, and the Railway deployment config.
 - The database dump imports cleanly on MySQL 8+ (by inspection; counts verified by parsing).
 
 ### ⚠️ Works but gives wrong or unreliable answers
 
 - **Questions whose event names aren't in the prompt:** Q3 movement-area occupancy, Q4 runway occupancy, Q7 taxiway use, Q9 runway use. `DETAILED_SCHEMA` only lists 4 event types and 6 `flight` columns, so Claude has to guess names like `Runway_Entrance`.
-- **Q4 runway occupancy** can't be answered with the obvious formula ([DB_SCHEMA.md issue 4](DB_SCHEMA.md#known-schema-issues)).
-- **Q9 runway use** and anything that counts events by location: roughly double counts ([DB_SCHEMA.md issue 3](DB_SCHEMA.md#known-schema-issues)).
+- **Q4 runway occupancy** can't be answered with the obvious formula ([Team 6 schema issue 4](legacy/DB_SCHEMA_TEAM6.md#known-schema-issues)). ✅ **Resolved in the new `seatac` data**: `v_runway_occupancy` uses Samer's per-operation definition (not used by the chatbot yet).
+- **Q9 runway use** and anything that counts events by location: roughly double counts ([Team 6 schema issue 3](legacy/DB_SCHEMA_TEAM6.md#known-schema-issues)). ✅ **Resolved in the new `seatac` data**: `v_runway_activity` has exactly one SEA take-off or landing per leg (not used by the chatbot yet).
 - **Q10 peak-hour prediction:** there is no prediction logic; the most Claude can do is summarise historical counts from one day of data.
 - **Any question** with a stray number, or starting with "Can you…" or "Explain…" (§6 C1, C2).
 - **The 91% accuracy claim** in the README can't be reproduced: there's no test set or evaluation script.
@@ -227,7 +361,7 @@ Status comes from reading the code and checking data facts, **not from running t
 - Fine-tuned CodeLlama path: kept but disabled (`USE_MODAL = False`, a stub class at `app_optimized.py:479`).
 - The Claude SQL checker (`ClaudeSQLValidator`) and the rule-based checker (`SQLValidator`) exist in `app_optimized.py` and are created at startup (`:1765`) but **never called**.
 - The ramp events (schema only, no data).
-- Real authentication, user testing with Port operations staff, real-time data (all on the roadmap in [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md#6-where-we-team-3-pick-up)).
+- Real authentication, user testing with Port operations staff, real-time data (all on the roadmap in [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md#6-where-we-team-2-pick-up)).
 
 ### 🗑️ Dead code (safe to delete once confirmed)
 
@@ -295,12 +429,14 @@ Ordered by severity within each group. **(Verified)** means we reproduced it by 
   - The result: *"Can you show taxi-in times by aircraft type?"* gets a friendly chat reply and no data.
 
 #### C3. The prompt tells Claude too little about the schema (HIGH)
+- ✅ **Partly resolved in the new `seatac` data**: the traps it doesn't explain (duplicate call signs, location tagging, runway-event structure) don't exist in `seatac`, and the metric definitions now live in `metric_rules.yaml`. The prompt itself is unchanged until the chatbot is switched.
 - `DETAILED_SCHEMA` lists 6 of 15 `flight` columns and only 4 of 18 event types.
-- It says nothing about duplicate call signs, the location trap, or runway-event structure ([DB_SCHEMA.md issues 1, 3, 4](DB_SCHEMA.md#known-schema-issues)).
+- It says nothing about duplicate call signs, the location trap, or runway-event structure ([Team 6 schema issues 1, 3, 4](legacy/DB_SCHEMA_TEAM6.md#known-schema-issues)).
 - This probably explains most failures on Q3/Q4/Q7/Q9.
 
 #### C4. Joins on call sign multiply rows for 10 flights (MEDIUM, Verified)
-- See [DB_SCHEMA.md issue 1](DB_SCHEMA.md#known-schema-issues). Both fallback templates and the prompt's example join only on `call_sign` (the operation is filtered on each side, but duplicates remain).
+- ✅ **Resolved in the new `seatac` data**: every leg has a unique key (`flight_info_id` + `operation`) and the views never join on call sign. Still affects the chatbot while it uses `AIplane`.
+- See [Team 6 schema issue 1](legacy/DB_SCHEMA_TEAM6.md#known-schema-issues). Both fallback templates and the prompt's example join only on `call_sign` (the operation is filtered on each side, but duplicates remain).
 
 #### C5. Summaries are based on 3 rows (MEDIUM)
 - `_generate_insights` only shows Claude `data[:3]`, so summaries of longer results can be wrong, e.g. calling something "the highest" when the results aren't sorted.
@@ -325,7 +461,7 @@ Ordered by severity within each group. **(Verified)** means we reproduced it by 
 | D4 | **No tests, no evaluation set, no CI.** The 91% accuracy claim can't be checked |
 | D5 | **Tailwind isn't set up** to build new classes (see [TECH_STACK.md](TECH_STACK.md#1-frontend-frontend)) |
 | D6 | **Very noisy logging.** Every step `print`s/`console.log`s, including full SQL and user questions |
-| D7 | `db_manager.py import-excel` is broken (§2.5) |
+| D7 | `db_manager.py import-excel` is broken (§2.5). ✅ **Resolved in the new `seatac` data**: the new export is loaded by `load_aerobahn.py` (§2.7) |
 | D8 | The README describes a different system: "Flask API server" in the structure section, "CodeLlama-7B + Claude 4.5 Haiku", Electron quick start, `/api/stats`. **The license is Apache 2.0 in `LICENSE` but "MIT" in the README** |
 | D9 | `@app.on_event("startup")` is deprecated in FastAPI. It works, but will warn on upgrade |
 | D10 | Leftover names: the page title is "AI Natural Language Feature" (`src/frontend/index.html`), the assistant is called "Gate Assistant", and the app is branded "AIport" |
@@ -345,13 +481,13 @@ Ordered by severity within each group. **(Verified)** means we reproduced it by 
 
 ## 7. Open questions (for the team, client or Team 6)
 
-1. **Which backend do we keep?** `app_optimized.py`, `app.py`, or a merge of the two? And which LLM, at what budget? (See [PROJECT_SUMMARY.md §6](PROJECT_SUMMARY.md#6-where-we-team-3-pick-up).)
+1. **Which backend do we keep?** `app_optimized.py`, `app.py`, or a merge of the two? And which LLM, at what budget? (See [PROJECT_SUMMARY.md §6](PROJECT_SUMMARY.md#6-where-we-team-2-pick-up).)
 2. **Is the Railway deployment still live, and who owns it?** Where is its MySQL hosted, and which `CLAUDE_MODEL` does it use? (Ask Abhishek.)
 3. **Where did the 91% accuracy figure come from?** Is there a test set outside the repo?
 4. **Which spreadsheet did Jo import with the ramp changes, and why isn't the regenerated data committed?**
-5. **Runway events:** does the Port confirm that the export only records runway entry for departures and exit for arrivals ([DB_SCHEMA.md issue 4](DB_SCHEMA.md#known-schema-issues))? What's the correct runway-occupancy formula?
+5. **Runway events:** does the Port confirm that the export only records runway entry for departures and exit for arrivals ([Team 6 schema issue 4](legacy/DB_SCHEMA_TEAM6.md#known-schema-issues))? What's the correct runway-occupancy formula? ✅ **Answered:** it's structural (entry recorded for departures, exit for arrivals), and Samer confirmed per-operation definitions; see [DATA_CHANGES.md](DATA_CHANGES.md).
 6. **Duplicate call signs:** are the 10 same-operation duplicates real (e.g. two flights reusing a call sign), or import errors?
-7. **Taxiway names:** how do segment codes like `TaxiwaySegment_B_28` map to the "Tango, Hotel, Whiskey" taxiways in the user story?
+7. **Taxiway names:** how do segment codes like `TaxiwaySegment_B_28` map to the "Tango, Hotel, Whiskey" taxiways in the user story? ✅ **Answered (2026-10-21):** the phonetic alphabet (`B_28` = Bravo, segment 28), decoded in `v_taxiway_usage`. Tango, Hotel and Whiskey don't appear because the export records only entry/exit segments.
 8. **Is the desktop (Electron) app still a requirement?**
 9. **Why did the Spring team switch from Gemma 2-2B to CodeLlama-7B, and from the keyword-classifier plan to pure Claude?** Neither decision is documented ([TECH_STACK.md §4](TECH_STACK.md#4-ai--model-layer)).
 10. **Data access:** will we get more than one day of data, or live AerobahnDW access, for real-time and prediction features?

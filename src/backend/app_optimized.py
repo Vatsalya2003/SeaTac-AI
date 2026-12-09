@@ -30,18 +30,18 @@ import json
 import re
 from datetime import datetime, date
 from decimal import Decimal
+from types import SimpleNamespace
 import os
 from dotenv import load_dotenv
 import uvicorn
 import requests
-from anthropic import Anthropic  # NEW: Claude SDK
 
 load_dotenv()
 
 # Initialize FastAPI app
 app = FastAPI(
     title="SeaTac Airport Operations Intelligence",
-    description="AI-powered airport operations analysis - Direct Claude v8.0 (Fast Mode)",
+    description="AI-powered airport operations analysis with Gemini and validated SeaTac views",
     version="8.0.0"
 )
 
@@ -57,6 +57,26 @@ app.add_middleware(
 # Configuration
 CLAUDE_API_KEY = os.getenv('CLAUDE_API_KEY')
 CLAUDE_MODEL = os.getenv('CLAUDE_MODEL', 'claude-sonnet-4-20250514')  # Latest fast model
+
+# LLM provider: "claude" (default) or "gemini"
+LLM_PROVIDER = os.getenv('LLM_PROVIDER', 'claude').strip().lower()
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
+GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-3.6-flash')
+
+# Query mode: "legacy" (default) = the old tables in DB_NAME, exactly as before.
+# "views" = the seatac metric views, through the read-only user seatac_reader (see views_mode.py).
+# "templates" = stage 2: the AI only picks which of the 10 questions is asked (intent.py) and a tested query
+# runs (templates.py). It uses the same read-only user and falls back to views mode for anything else.
+QUERY_MODE = os.getenv('QUERY_MODE', 'legacy').strip().lower()
+if QUERY_MODE not in ('legacy', 'views', 'templates'):
+    raise ValueError(f"QUERY_MODE must be 'legacy', 'views' or 'templates', not '{QUERY_MODE}'")
+TEMPLATES_MODE = QUERY_MODE == 'templates'
+VIEWS_MODE = QUERY_MODE in ('views', 'templates')  # templates mode reuses the views setup for its fallback
+if VIEWS_MODE:
+    import views_mode
+if TEMPLATES_MODE:
+    import templates
+    import intent
 
 # ============================================================================
 # MODAL DISABLED FOR SPEED - SET TO True TO RE-ENABLE
@@ -107,6 +127,8 @@ class GreetingHandler:
     
     def is_greeting_or_casual(self, query: str) -> bool:
         """Check if query is a greeting or casual conversation"""
+        if VIEWS_MODE:
+            return views_mode.is_greeting_or_casual(query)
         query_lower = query.lower().strip()
         
         # Very short queries are likely greetings
@@ -275,7 +297,16 @@ class DirectClaudeSQLGenerator:
         try:
             print(f"🤖 Generating SQL query...")
             
-            sql_prompt = f"""{DETAILED_SCHEMA}
+            if VIEWS_MODE:
+                sql_prompt = f"""{views_mode.SQL_REFERENCE_CONTEXT}
+
+USER QUESTION: "{query}"
+
+{views_mode.SQL_INSTRUCTIONS}
+
+SQL Query:"""
+            else:
+                sql_prompt = f"""{DETAILED_SCHEMA}
 
 USER QUERY: "{query}"
 
@@ -294,7 +325,7 @@ SQL Query:"""
             message = self.client.messages.create(
                 model=self.model,
                 max_tokens=1000,
-                temperature=0.1,
+                temperature=0 if VIEWS_MODE else 0.1,  # views/templates: deterministic SQL; legacy unchanged
                 messages=[{"role": "user", "content": sql_prompt}]
             )
             
@@ -304,6 +335,9 @@ SQL Query:"""
             sql = sql.replace('```sql', '').replace('```', '').strip()
             if sql.endswith(';'):
                 sql = sql[:-1]
+            if VIEWS_MODE and sql.strip().upper() == 'CANNOT_ANSWER':
+                print("⚠️  Model says the views can't answer this question")
+                return None
             
             print(f"✅ Generated SQL query: {sql[:100]}...")
             return sql
@@ -1120,8 +1154,41 @@ LIMIT 100
 # CLAUDE API CLIENT
 # ============================================================================
 
-# Initialize Claude client
-claude_client = Anthropic(api_key=CLAUDE_API_KEY) if CLAUDE_API_KEY else None
+class GeminiClient:
+    """Minimal stand-in for the Anthropic client so the rest of this file can keep
+    calling client.messages.create(...). Supports single-turn text prompts only."""
+
+    def __init__(self, api_key: str, model: str):
+        from google import genai
+        from google.genai import types
+        self._client = genai.Client(api_key=api_key)
+        self._types = types
+        self.model = model
+        self.messages = SimpleNamespace(create=self._create)
+
+    def _create(self, model=None, max_tokens=1000, temperature=None, messages=None, **_):
+        prompt = "\n\n".join(m["content"] for m in (messages or []) if isinstance(m.get("content"), str))
+        config = self._types.GenerateContentConfig(
+            temperature=temperature,
+            max_output_tokens=max(max_tokens, 2048),  # Gemini's thinking tokens count against this limit
+            automatic_function_calling=self._types.AutomaticFunctionCallingConfig(disable=True),  # no tools used
+        )
+        response = self._client.models.generate_content(model=self.model, contents=prompt, config=config)
+        if not response.text:
+            reason = response.candidates[0].finish_reason if response.candidates else response.prompt_feedback
+            raise RuntimeError(f"Gemini returned no text ({reason})")
+        return SimpleNamespace(content=[SimpleNamespace(text=response.text)])
+
+
+# Initialize the LLM client. The name claude_client is kept for compatibility;
+# it holds a GeminiClient when LLM_PROVIDER=gemini.
+if LLM_PROVIDER == 'gemini':
+    claude_client = GeminiClient(GEMINI_API_KEY, GEMINI_MODEL) if GEMINI_API_KEY else None
+    ACTIVE_MODEL = GEMINI_MODEL
+else:
+    from anthropic import Anthropic
+    claude_client = Anthropic(api_key=CLAUDE_API_KEY) if CLAUDE_API_KEY else None
+    ACTIVE_MODEL = CLAUDE_MODEL
 
 
 # ============================================================================
@@ -1144,6 +1211,22 @@ class QueryResponse(BaseModel):
     output_format: Optional[str] = None
     output_confidence: Optional[float] = None
     sql_source: Optional[str] = None
+    # templates mode only (None otherwise)
+    metric: Optional[str] = None
+    definition: Optional[str] = None
+    included_count: Optional[int] = None
+    excluded: Optional[Dict[str, Any]] = None
+    rule_status: Optional[str] = None  # templates mode: 'confirmed' or 'provisional' (rule not yet confirmed by the Port)
+
+def answer_source(result: Dict[str, Any]) -> str:
+    """sql_source sent to the frontend, which shows it as a badge above the answer:
+    'template' = a tested query answered (templates mode) -> "Verified answer";
+    'ai_sql'   = AI-written SQL (views mode, the templates fallback, legacy mode) -> "AI-generated, not yet verified";
+    'none'     = the question couldn't be answered -> no badge. Greetings use 'system' (no badge)."""
+    if not result.get('success'):
+        return 'none'
+    return 'template' if result.get('sql_source') == 'template' else 'ai_sql'
+
 
 class HealthResponse(BaseModel):
     status: str
@@ -1170,6 +1253,27 @@ class DatabaseManager:
             'password': os.getenv('DB_PASSWORD', ''),
             'database': os.getenv('DB_NAME', 'AIplane')
         }
+        if VIEWS_MODE:
+            # Views and templates modes log in only as the read-only user (SELECT on the seatac views).
+            # Never falls back to DB_USER / DB_PASSWORD; DB_NAME is not used.
+            self.db_config.update(
+                user=os.getenv('SEATAC_READER_USER') or 'seatac_reader',
+                password=os.getenv('SEATAC_READER_PASSWORD', ''),
+                database=views_mode.VIEWS_DATABASE,
+            )
+    
+    def check_reader_login(self) -> None:
+        """Views and templates modes: raise a clear error if the read-only login is missing or fails."""
+        user = self.db_config['user']
+        if not self.db_config['password']:
+            raise RuntimeError(f"QUERY_MODE={QUERY_MODE} needs SEATAC_READER_PASSWORD in src/backend/.env "
+                               f"(password of the read-only MySQL user {user}). See docs/SETUP_GUIDE.md.")
+        try:
+            mysql.connector.connect(**self.db_config).close()
+        except Error as e:
+            raise RuntimeError(f"QUERY_MODE={QUERY_MODE}: can't log in to MySQL as the read-only user {user} "
+                               f"(error {getattr(e, 'errno', '?')}). Check SEATAC_READER_PASSWORD in "
+                               f"src/backend/.env, or run src/database/scripts/create_reader.py.") from None
     
     def test_connection(self) -> bool:
         try:
@@ -1178,6 +1282,17 @@ class DatabaseManager:
             return True
         except Error:
             return False
+    
+    def fetch(self, sql: str, params=None) -> List[Dict[str, Any]]:
+        """Run a read-only helper query (views mode sample sizes, templates mode) and return the rows.
+        params are passed to the driver as query parameters (%s), never pasted into the SQL. Raises on error."""
+        connection = mysql.connector.connect(**self.db_config)
+        try:
+            cursor = connection.cursor(dictionary=True)
+            cursor.execute(sql, params or None)
+            return cursor.fetchall()
+        finally:
+            connection.close()
     
     def execute_query(self, sql: str) -> Dict[str, Any]:
         print("\n" + "=" * 80)
@@ -1454,6 +1569,9 @@ class SeaTacAgent:
         print(f"Query: {query}")
         print("=" * 80)
         
+        if VIEWS_MODE:
+            return await self._generate_views_sql(query)
+        
         # STAGE 1: SQL generation (FAST)
         if self.modal_gen and hasattr(self.modal_gen, 'generate_sql'):
             print("\n📍 Generating SQL query...")
@@ -1636,6 +1754,10 @@ Return ONLY the SQL query, no explanations or markdown.
     
     async def process_query(self, query: str) -> Dict[str, Any]:
         """Process query with Claude-powered smart pipeline"""
+        if TEMPLATES_MODE:
+            return await self._process_template_query(query)
+        if VIEWS_MODE:
+            return await self._process_views_query(query)
         try:
             reasoning_steps = []
             
@@ -1723,6 +1845,132 @@ Return ONLY the SQL query, no explanations or markdown.
                 'sql_source': 'error'
             }
     
+    # ============================================================================
+    # VIEWS MODE (QUERY_MODE=views): seatac views, SQL check, no fallback rows, answer written in code
+    # ============================================================================
+    
+    async def _generate_views_sql(self, query: str) -> Dict[str, Any]:
+        sql = await self.modal_gen.generate_sql(query) if self.modal_gen else None
+        if not sql:
+            return {'success': False, 'sql': None, 'source': 'none',
+                    'reason': "The question couldn't be turned into a query on the SeaTac views."}
+        ok, checked = views_mode.check_view_sql(sql)
+        if not ok:
+            print(f"🛑 Rejected generated SQL: {checked}")
+            return {'success': False, 'sql': sql, 'source': 'rejected',
+                    'reason': f"The generated query was rejected before running ({checked})."}
+        return {'success': True, 'sql': checked, 'source': 'generated'}
+    
+    async def _process_views_query(self, query: str) -> Dict[str, Any]:
+        try:
+            print(f"\n{'='*80}")
+            print(f"📥 Query (views mode): {query}")
+            print(f"{'='*80}")
+            reasoning_steps = []
+            sql_result = await self.generate_sql(query)
+            reasoning_steps.append({'action': 'generate_sql', 'observation': f"Generated via {sql_result['source']}"})
+            if not sql_result['success']:
+                return {
+                    'success': False,
+                    'answer': (f"I couldn't answer this reliably. {sql_result['reason']} "
+                               "Try rephrasing, or ask about taxi-in, taxi-out, runway occupancy, take-off delay, "
+                               "taxiway use, runway activity or peak hours."),
+                    'reasoning_steps': reasoning_steps,
+                    'sql_queries': [sql_result['sql']] if sql_result['sql'] else [],
+                    'sql_source': sql_result['source']
+                }
+            sql = sql_result['sql']
+            # No hour-filter injection in views mode: time filters belong in the SQL (selection_date / selection_hour).
+            result = self.db_manager.execute_query(sql)
+            reasoning_steps.append({'action': 'execute_sql', 'observation': f"Retrieved {result.get('row_count', 0)} rows"})
+            if not result['success']:
+                return {
+                    'success': False,
+                    'answer': f"I couldn't answer this reliably: the query failed ({result.get('error')}).",
+                    'reasoning_steps': reasoning_steps,
+                    'sql_queries': [sql],
+                    'sql_source': 'generated'
+                }
+            answer = views_mode.build_answer(sql, result['data'], self.db_manager.fetch)
+            output_pref = self.format_classifier.classify(query)
+            chart = None
+            if output_pref.show_chart and result['data']:
+                chart = self.chart_generator.generate_chart(result['data'], "SeaTac Operations")
+            return {
+                'success': True,
+                'answer': answer,
+                'use_case': 'Analysis',
+                'reasoning_steps': reasoning_steps,
+                'sql_queries': [sql],
+                'data': result['data'][:100],
+                'row_count': result['row_count'],
+                'chart': chart,
+                'insights': [answer],
+                'output_format': output_pref.format,
+                'output_confidence': output_pref.confidence,
+                'sql_source': 'generated'
+            }
+        except Exception as e:
+            print(f"❌ Error: {e}")
+            import traceback
+            traceback.print_exc()
+            return {'success': False, 'answer': f"I couldn't answer this reliably: {e}", 'sql_source': 'error'}
+
+    # ============================================================================
+    # TEMPLATES MODE (QUERY_MODE=templates): AI picks the question, a tested query answers it
+    # ============================================================================
+
+    async def _template_fallback(self, query: str, why: str) -> Dict[str, Any]:
+        """Anything the 10 templates don't cover goes to stage 1 (views mode), labelled source 'ai_sql'."""
+        print(f"↩️  Templates mode: {why} -> stage 1 (views mode)")
+        result = await self._process_views_query(query)
+        result['sql_source'] = 'ai_sql'
+        result['reasoning_steps'] = [{'action': 'pick_template', 'observation': why}] + result.get('reasoning_steps', [])
+        return result
+
+    async def _process_template_query(self, query: str) -> Dict[str, Any]:
+        print(f"\n{'='*80}")
+        print(f"📥 Query (templates mode): {query}")
+        print(f"{'='*80}")
+        client = getattr(self, 'intent_client', claude_client)
+        picked = intent.parse(query, client, ACTIVE_MODEL)
+        if not picked:
+            return await self._template_fallback(query, "no matching question template")
+        try:
+            out = templates.answer(picked['question'], self.db_manager.fetch, picked.get('date') or templates.DEFAULT_DAY)
+        except templates.IntentError as e:
+            return await self._template_fallback(query, f"invalid template request ({e})")
+        except Exception as e:
+            print(f"❌ Template query failed: {e}")
+            import traceback
+            traceback.print_exc()
+            return {'success': False, 'answer': f"I couldn't answer this reliably: the tested query failed ({e}).",
+                    'sql_source': 'template', 'sql_queries': [], 'reasoning_steps': []}
+        for sql in out['sql_queries']:
+            print(f"📋 TEMPLATE SQL ({picked['question']}): {sql}")
+        steps = [{'action': 'pick_template', 'observation': f"{picked['question']} ({picked['source']})"},
+                 {'action': 'execute_sql', 'observation': f"Ran {len(out['sql_queries'])} tested quer"
+                                                          f"{'y' if len(out['sql_queries']) == 1 else 'ies'}"}]
+        return {
+            'success': True,
+            'answer': out['answer'],
+            'use_case': picked['question'],
+            'reasoning_steps': steps,
+            'sql_queries': out['sql_queries'],
+            'data': out['data'][:100],
+            'row_count': len(out['data']),
+            'chart': out['chart'],
+            'insights': [out['answer']],
+            'output_format': 'table',
+            'output_confidence': 1.0,
+            'sql_source': 'template',
+            'metric': out['metric'],
+            'rule_status': out.get('rule_status'),
+            'definition': out['definition'],
+            'included_count': out['included_count'],
+            'excluded': out['excluded'],
+        }
+
     async def _generate_insights(self, query: str, data: List[Dict]) -> str:
         """Generate insights using Claude"""
         if not data:
@@ -1768,6 +2016,8 @@ db_manager = DatabaseManager()
 
 # Agent uses direct Claude generator for speed
 agent_system = SeaTacAgent(direct_claude_generator, claude_validator, db_manager) if claude_client else None
+if TEMPLATES_MODE and agent_system is None:  # tested answers work without an AI key (keyword match)
+    agent_system = SeaTacAgent(None, None, db_manager)
 
 
 # ============================================================================
@@ -1835,7 +2085,12 @@ async def handle_query(request: QueryRequest):
             chart=result.get('chart'),
             output_format=result.get('output_format'),
             output_confidence=result.get('output_confidence'),
-            sql_source=result.get('sql_source', 'generated')  # Default to generic 'generated'
+            sql_source=answer_source(result),  # template / ai_sql / none: drives the answer badge
+            metric=result.get('metric'),
+            rule_status=result.get('rule_status'),
+            definition=result.get('definition'),
+            included_count=result.get('included_count'),
+            excluded=result.get('excluded')
         )
         
     except Exception as e:
@@ -1846,7 +2101,7 @@ async def handle_query(request: QueryRequest):
 async def health_check():
     return HealthResponse(
         status="healthy",
-        model=CLAUDE_MODEL,
+        model=ACTIVE_MODEL,
         modal_enabled=False,  # Disabled for speed
         modal_endpoint=None,
         claude_enabled=bool(claude_client),
@@ -1857,38 +2112,46 @@ async def health_check():
 
 @app.on_event("startup")
 async def startup_event():
+    if VIEWS_MODE:
+        db_manager.check_reader_login()  # stops the server with a clear error; never falls back to DB_USER
     print("\n" + "=" * 80)
-    print("✈️  SeaTac Operations Intelligence - DIRECT CLAUDE v8.0 (FAST MODE)")
+    print("✈️  SeaTac Operations Intelligence - GEMINI + SEATAC VIEWS v8.0")
     print("=" * 80)
     
-    print(f"⚡ PRESENTATION SPEED MODE: Modal disabled, using Direct Claude")
+    print(f"⚡ PRESENTATION SPEED MODE: Modal disabled, using {LLM_PROVIDER.title()}")
     print(f"   Modal code preserved in comments (search for 'MODAL CODE')")
     print()
     
     if claude_client:
-        print(f"🤖 Claude API: ENABLED ✅")
-        print(f"   Model: {CLAUDE_MODEL}")
+        print(f"🤖 LLM provider: {LLM_PROVIDER} ✅")
+        print(f"   Model: {ACTIVE_MODEL}")
         print(f"   Role: Direct SQL Generator + Insights")
         print(f"   Speed: ~2-3 seconds faster than Modal pipeline")
     else:
-        print(f"🤖 Claude API: NOT CONFIGURED ❌")
+        print(f"🤖 LLM provider '{LLM_PROVIDER}': NOT CONFIGURED (missing API key) ❌")
     
+    if TEMPLATES_MODE:
+        print(f"\n🧩 Query mode: templates (AI picks one of the 10 questions, a tested query runs as "
+              f"{db_manager.db_config['user']}; anything else falls back to views mode)")
+    elif VIEWS_MODE:
+        print(f"\n🔎 Query mode: views (seatac views, read-only user {db_manager.db_config['user']}; "
+              f"SQL checked before running; answers written in code)")
     print(f"\n🗄️  Database: {db_manager.db_config['database']}@{db_manager.db_config['host']}")
     if db_manager.test_connection():
         print(f"   Status: Connected ✅")
     else:
         print(f"   Status: Disconnected ❌")
     
-    print("\n⚡ OPTIMIZED SQL Pipeline (Direct Claude):")
-    print("   1️⃣  Claude generates SQL directly (SINGLE FAST API CALL)")
+    print(f"\n⚡ OPTIMIZED SQL Pipeline ({LLM_PROVIDER.title()}):")
+    print(f"   1️⃣  {LLM_PROVIDER.title()} generates SQL directly")
     print("   2️⃣  Auto-correct event types")
     print("   3️⃣  Execute SQL")
-    print("   4️⃣  Claude generates insights")
+    print("   4️⃣  Code builds the answer with definitions and sample sizes")
     
     print("\n✨ Speed Improvements v8.0:")
     print("   ✓ Eliminated Modal roundtrip (~2-3 sec saved)")
-    print("   ✓ Single Claude API call for SQL generation")
-    print("   ✓ Superior Claude SQL generation quality")
+    print(f"   ✓ Single {LLM_PROVIDER.title()} API call for SQL generation")
+    print("   ✓ SQL restricted to approved seatac views")
     print("   ✓ Auto-correction of event types")
     print("   ✓ Schema-aware generation")
     print("   ✓ Perfect for live presentations")

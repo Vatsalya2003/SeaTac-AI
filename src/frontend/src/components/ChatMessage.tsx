@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { Button } from './ui/button';
-import { Avatar, AvatarFallback } from './ui/avatar';
-import { Copy, Check, BarChart3, Table as TableIcon } from 'lucide-react';
+import { Copy, Check, BarChart3, Table as TableIcon, PanelRightOpen } from 'lucide-react';
+import { SourceBadge, badgeSource } from './AnswerSource';
+import type { AnswerMetadata } from './AnswerDetails';
 import { cn } from './ui/utils';
 import ChartVisualization from './ChartVisualization';
 import { DataTableWithExport } from './DataTableWithExport';
 
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import './query-results.css';
+import { headlineRow } from '../format';
 
 interface Message {
   id: string;
@@ -16,15 +19,102 @@ interface Message {
   timestamp: Date | string;
   chart?: any;
   data?: any[];
+  metadata?: AnswerMetadata;
 }
 
 interface ChatMessageProps {
   message: Message;
+  /** the question this answer replies to (used for titles when nothing better is known) */
+  question?: string;
+  /** opens the Answer details panel for this answer */
+  onShowDetails?: () => void;
 }
 
-export function ChatMessage({ message }: ChatMessageProps) {
+const GENERIC_TITLES = /^(seatac operations( analysis)?|query results)?$/i;
+
+// Title for the answer's table and chart, from the question: the chart's own title (tested answers),
+// else the question's name, else the question as asked. "(top 15)" is dropped for the table, which has every row.
+function resultTitle(chartTitle: string | undefined, metric: string | undefined, question: string | undefined) {
+  const fromChart = (chartTitle ?? '').trim();
+  if (!GENERIC_TITLES.test(fromChart)) return fromChart.replace(/\s*\(top \d+\)\s*$/i, '');
+  if (metric?.trim()) return metric.trim();
+  const q = (question ?? '').replace(/\s+/g, ' ').trim().replace(/\?$/, '');
+  return q ? (q.length > 80 ? `${q.slice(0, 79)}…` : q) : 'Results';
+}
+
+// "**Answer** (N rows):" label lines (templates and views modes). The "**Answer:**" sentence is kept.
+const ROW_COUNT_LABEL = /^\*\*Answer\*\* \([\d,]+ rows?\)[^\n]*:[ \t]*\n?/gm;
+const isTableLine = (line: string) => line.trimStart().startsWith('|');
+
+// Removes the row-count labels. When the reply has data rows, also removes the last markdown table:
+// it holds the same rows as message.data, which is shown below as the sortable, exportable data table.
+// Every other table (e.g. Q4's arrivals/departures summary, Q7's by-taxiway table) stays in the text.
+const HOURLY_ANSWERS = new Set(['Q2', 'Q3', 'Q10']);
+
+const NUMBER_CELL = /^-?[\d,]+(\.\d+)?$/;
+const cellsOf = (line: string) => line.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+
+// Marks number columns right-aligned in each markdown table (|---:|), labels left (|:---|).
+function alignTableColumns(text: string): string {
+  const lines = text.split('\n');
+  for (let i = 1; i < lines.length; i++) {
+    if (!/^\s*\|(\s*:?-+:?\s*\|)+\s*$/.test(lines[i]) || !isTableLine(lines[i - 1])) continue;
+    let end = i + 1;
+    while (end < lines.length && isTableLine(lines[end])) end++;
+    const body = lines.slice(i + 1, end).map(cellsOf);
+    const numeric = cellsOf(lines[i]).map((_, c) => body.length > 0
+      && body.every(r => NUMBER_CELL.test(r[c] ?? '') || r[c] === 'No data') && body.some(r => NUMBER_CELL.test(r[c] ?? '')));
+    lines[i] = '|' + numeric.map(n => (n ? '---:' : ':---')).join('|') + '|';
+  }
+  return lines.join('\n');
+}
+
+function answerMarkdown(markdown: string, hasData: boolean): string {
+  const text = alignTableColumns(markdown.replace(ROW_COUNT_LABEL, ''));
+  if (!hasData) return text;
+  const lines = text.split('\n');
+  let end = lines.length - 1;
+  while (end >= 0 && !isTableLine(lines[end])) end--;
+  if (end < 0) return text;
+  let start = end;
+  while (start > 0 && isTableLine(lines[start - 1])) start--;
+  lines.splice(start, end - start + 1);
+  return lines.join('\n');
+}
+
+const textOf = (node: any): string =>
+  typeof node === 'string' || typeof node === 'number' ? String(node)
+    : Array.isArray(node) ? node.map(textOf).join('')
+    : node?.props?.children !== undefined ? textOf(node.props.children) : '';
+
+// Markdown tables use the same style as the data table (query-results.css); numbers are right-aligned.
+const markdownTables = {
+  table: ({ node, ...props }: any) => (
+    <div className="query-md-table">
+      <table className="query-data-table" {...props} />
+    </div>
+  ),
+  td: ({ node, children, ...props }: any) => (
+    <td className={/^-?[\d,]+(\.\d+)?$/.test(textOf(children).trim()) ? 'query-number' : undefined} {...props}>
+      {children}
+    </td>
+  ),
+};
+
+export function ChatMessage({ message, question, onShowDetails }: ChatMessageProps) {
   const [copied, setCopied] = useState(false);
-  const [viewMode, setViewMode] = useState<'chart' | 'table'>('chart');
+  // hourly answers (Q2 taxi-out by hour, Q3 movement area by hour, Q10 peak hours) open on the chart
+  const [viewMode, setViewMode] = useState<'chart' | 'table'>(
+    () => (HOURLY_ANSWERS.has(message.metadata?.queryType ?? '') && message.chart ? 'chart' : 'table'));
+  const hasData = message.role === 'assistant' && !!message.data?.length;
+  const tableTitle = resultTitle(message.chart?.title, message.metadata?.metric, question);
+  const chartConfig = message.chart && GENERIC_TITLES.test((message.chart.title ?? '').trim())
+    ? { ...message.chart, title: tableTitle } : message.chart;
+  const detailStart = message.role === 'assistant'
+    ? message.content.search(/\*\*(?:Sample|Definition)[^\n]*?:\*\*/)
+    : -1;
+  const details = detailStart >= 0 ? message.content.slice(detailStart) : '';
+  const answer = detailStart >= 0 ? message.content.slice(0, detailStart) : message.content;
 
   const copyToClipboard = async () => {
     await navigator.clipboard.writeText(message.content);
@@ -41,42 +131,33 @@ export function ChatMessage({ message }: ChatMessageProps) {
     });
   };
 
-  console.log('🎨 ChatMessage rendering:', message);
+  if (message.role === 'user') {
+    return (
+      <div className="sea-msg sea-msg-user" id={`msg-${message.id}`}>
+        <div className="sea-bubble">{message.content}</div>
+      </div>
+    );
+  }
 
   return (
-    <div className={cn(
-      "group flex gap-4 p-6 hover:bg-gray-50/50 transition-colors",
-      message.role === 'assistant' && "bg-gray-50/30"
-    )}>
-      {/* Avatar */}
-      <div className="flex-shrink-0">
-        <Avatar className="h-8 w-8">
-          <AvatarFallback className={cn(
-            "text-sm font-medium",
-            message.role === 'user' 
-              ? "bg-blue-100 text-blue-700" 
-              : "bg-green-100 text-green-700"
-          )}>
-            {message.role === 'user' ? 'U' : 'AI'}
-          </AvatarFallback>
-        </Avatar>
-      </div>
-
-      {/* Message Content */}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-1">
-          <span className="text-sm font-medium text-gray-900">
-            {message.role === 'user' ? 'You' : 'Gate Assistant'}
-          </span>
-          <span className="text-xs text-gray-500">
-            {formatTime(message.timestamp)}
-          </span>
+    <article className="sea-msg sea-msg-assistant" id={`msg-${message.id}`} aria-label="Answer from SeaTac AI">
+        <div className="sea-msg-meta">
+          <span className="sea-msg-author">SeaTac AI</span>
+          <time dateTime={new Date(message.timestamp).toISOString()}>{formatTime(message.timestamp)}</time>
+          {onShowDetails && (details || message.metadata?.sqlQueries?.length) ? (
+            <button type="button" className="sea-details-link" onClick={onShowDetails} aria-haspopup="dialog"
+                    data-testid="answer-details-link">
+              <PanelRightOpen aria-hidden="true" /> Details
+            </button>
+          ) : null}
         </div>
-        
+
+        <SourceBadge source={badgeSource(message.metadata?.sqlSource, message.content, message.metadata?.ruleStatus)} />
+
         {/* Markdown content */}
-        <div className="prose prose-sm max-w-none text-gray-800 leading-relaxed">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>
-            {message.content}
+        <div className="prose prose-sm max-w-none text-gray-800 leading-relaxed query-answer">
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownTables}>
+            {message.role === 'assistant' ? answerMarkdown(answer, hasData) : answer}
           </ReactMarkdown>
         </div>
 
@@ -105,12 +186,13 @@ export function ChatMessage({ message }: ChatMessageProps) {
             </div>
 
             {viewMode === 'chart' ? (
-              <ChartVisualization chartConfig={message.chart} insightsText={message.content} />
+              <ChartVisualization chartConfig={chartConfig} insightsText={message.content} />
             ) : (
               <DataTableWithExport 
                 data={message.data} 
-                title="SeaTac Operations Analysis"
-                pageSize={15}
+                highlightRow={headlineRow(message.metadata?.queryType, message.data)}
+                title={tableTitle}
+                pageSize={5}
               />
             )}
           </div>
@@ -119,7 +201,7 @@ export function ChatMessage({ message }: ChatMessageProps) {
         {/* Chart Only (no table data) */}
         {message.role === 'assistant' && message.chart && (!message.data || message.data.length === 0) && (
           <div className="mt-4">
-            <ChartVisualization chartConfig={message.chart} insightsText={message.content} />
+            <ChartVisualization chartConfig={chartConfig} insightsText={message.content} />
           </div>
         )}
 
@@ -128,36 +210,19 @@ export function ChatMessage({ message }: ChatMessageProps) {
           <div className="mt-4">
             <DataTableWithExport 
               data={message.data} 
-              title="Query Results"
-              pageSize={15}
+              highlightRow={headlineRow(message.metadata?.queryType, message.data)}
+              title={tableTitle}
+              pageSize={5}
             />
           </div>
         )}
 
-        {/* Action Buttons */}
-        {message.role === 'assistant' && (
-          <div className="flex items-center gap-2 mt-3 opacity-0 group-hover:opacity-100 transition-opacity">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={copyToClipboard}
-              className="h-7 px-2 text-xs text-gray-500 hover:text-gray-700"
-            >
-              {copied ? (
-                <>
-                  <Check className="h-3 w-3 mr-1" />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3 w-3 mr-1" />
-                  Copy
-                </>
-              )}
-            </Button>
-          </div>
-        )}
-      </div>
-    </div>
+
+        <div className="sea-msg-actions">
+          <button type="button" className="sea-btn sea-btn-ghost sea-copy" onClick={copyToClipboard}>
+            {copied ? <><Check aria-hidden="true" /> Copied</> : <><Copy aria-hidden="true" /> Copy</>}
+          </button>
+        </div>
+    </article>
   );
 }
