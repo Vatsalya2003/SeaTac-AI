@@ -1,6 +1,6 @@
 # Database - Airfield Data Intelligence
 
-> **Legacy, kept for reference.** This is the previous cohorts' database README, moved here from `src/database/README.md` on 2026-12-09. It describes the old `AIplane` database (the 725-flight sample), which only legacy mode uses. The current system uses the `seatac` database: start with [DB_GUIDE.md](../DB_GUIDE.md). Paths below are relative to `src/database/`.
+> **Legacy, kept for reference.** This is the previous cohorts' database README, moved here from `src/database/README.md` on 2026-12-09. It describes the old `AIplane` database (the 725-flight sample), which only legacy mode uses. The current system uses the `seatac` database: start with [DB_GUIDE.md](../DB_GUIDE.md). Paths below are relative to `src/database/`. `AIplane.sql` and `field_mapping.xlsx` were removed from the repo in December 2026 (they held Port flight records), so the import steps below no longer work from a clone; only their layouts are kept, in `src/database/data/AIplane_schema.sql` and `field_mapping_columns.csv`.
 
 MySQL database for Seattle-Tacoma International Airport flight operations data.
 

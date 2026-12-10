@@ -3,8 +3,8 @@ Build `AIplane_v2`: the Port's new export loaded into Team 6's ORIGINAL 3-table 
 (aircraft_type, flight, flight_event), so the unchanged old chatbot can run on the new data
 for a fair baseline.
 
-Faithful to what produced the committed AIplane.sql:
-  - table definitions are copied from data/AIplane.sql
+Faithful to what produced Team 6's AIplane.sql dump (removed from the repo in 2026-12: it held Port records):
+  - table definitions are copied from data/AIplane_schema.sql (that dump's CREATE TABLE statements, no rows)
   - column and event mapping from docs/legacy/DATABASE_INSTALL.md (15 flight columns, 14 event types)
   - mechanics from db_manager.py: location tagged by event family (gate / runway / taxiway),
     operation cleaned to DEPARTURE/ARRIVAL (anything else -> NULL, no events), aircraft types
@@ -29,7 +29,7 @@ import pymysql
 
 from load_aerobahn import DATABASE_DIR, DEFAULT_ENV_FILE, clean, db_settings, quote
 
-OLD_DUMP = DATABASE_DIR / "data" / "AIplane.sql"
+OLD_SCHEMA = DATABASE_DIR / "data" / "AIplane_schema.sql"
 PROTECTED = {"aiplane", "seatac", "mysql", "sys", "information_schema", "performance_schema"}
 
 FLIGHT_MAP = {  # docs/legacy/DATABASE_INSTALL.md "Table 2: flight Mapping"; new export uses (PDT) instead of (US Pacific)
@@ -69,13 +69,13 @@ EVENT_MAP = [  # docs/legacy/DATABASE_INSTALL.md "Event Type Mappings": (event_t
 
 
 def old_table_ddl():
-    """CREATE TABLE statements for aircraft_type, flight, flight_event, copied from AIplane.sql."""
-    text = OLD_DUMP.read_text(encoding="utf-8")
+    """CREATE TABLE statements for aircraft_type, flight, flight_event, from AIplane_schema.sql."""
+    text = OLD_SCHEMA.read_text(encoding="utf-8")
     ddl = {}
     for name in ("aircraft_type", "flight", "flight_event"):
         m = re.search(rf"CREATE TABLE `{name}` \(.*?\) ENGINE=[^;]*;", text, re.S)
         if not m:
-            sys.exit(f"Could not find CREATE TABLE `{name}` in {OLD_DUMP}")
+            sys.exit(f"Could not find CREATE TABLE `{name}` in {OLD_SCHEMA}")
         ddl[name] = re.sub(r" AUTO_INCREMENT=\d+", "", m.group(0)).rstrip(";")
     return ddl
 

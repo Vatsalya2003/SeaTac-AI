@@ -23,7 +23,7 @@ This project lets leaders ask those questions in plain English. The goal for thi
 | Question definitions | Confirmed by the Port for all 10 questions. Q3 (hatched-area boundary), Q7 (section-entry time, approximated) and Q10 (counting the one take-off with no runway) are marked provisional until the Port confirms them |
 | Accuracy | All 10 answers match the team’s hand-calculated expected answers (Q7 and Q10 follow the team rules of 2026-11-14; see [STAGE2_CHANGES.md](docs/STAGE2_CHANGES.md)). The 20 expected-answer wordings (2 per question), asked 3 times each on 2026-12-09, gave 60 correct answers out of 60 |
 | Tests | Database: 99 passed, 1 skipped on purpose. Backend: 191 passed. Neither suite calls an AI API |
-| Legacy mode | The previous cohort’s chatbot (AI-written SQL on the old `AIplane` sample) is kept unchanged as the “before” baseline. Its setup is in [docs/legacy/LEGACY_SETUP.md](docs/legacy/LEGACY_SETUP.md) |
+| Legacy mode | The previous cohort’s chatbot (AI-written SQL on Team 6’s table layout, filled from the Port’s current export as `AIplane_v2`) is kept unchanged as the “before” baseline. Its setup is in [docs/legacy/LEGACY_SETUP.md](docs/legacy/LEGACY_SETUP.md) |
 | Known limitations and next steps | [HANDOFF.md](HANDOFF.md) |
 
 ## The Port’s 10 priority questions
@@ -55,7 +55,7 @@ The definition of each question is in [`src/database/metric_rules.yaml`](src/dat
 |---|---|
 | Frontend | React 18, TypeScript, Vite, Chart.js |
 | Backend | Python 3.12, FastAPI |
-| Database | MySQL 8 (`AIplane`, `seatac`, `AIplane_v2`) |
+| Database | MySQL 8 (`seatac`; `AIplane_v2` for legacy mode and its test) |
 | Data loading | pandas, openpyxl, PyMySQL |
 | LLM | Anthropic Claude (Gemini support in progress) |
 
@@ -86,9 +86,9 @@ SeaTac-AI/
     ├── backend/              FastAPI chatbot (app_optimized.py is the live server)
     ├── frontend/             React web app
     ├── database/
-    │   ├── data/AIplane.sql  The previous cohort’s sample database
+    │   ├── data/             Layouts only, no rows: AIplane_schema.sql (Team 6’s tables), field_mapping_columns.csv
     │   ├── scripts/          load_aerobahn.py, check_seatac.py, build_aiplane_v2.py, create_reader.py
-│   ├── tests/            Automated tests for the seatac database (pytest -q)
+    │   ├── tests/            Automated tests for the seatac database (pytest -q)
     │   ├── sql/              seatac_views.sql (the metric views)
     │   ├── metric_rules.yaml Definitions for the 10 questions
     │   └── requirements.txt
@@ -169,11 +169,13 @@ python -m pytest -q                                                        # exp
 
 `test_legacy_unchanged.py` runs the old chatbot on the database named by `DB_NAME` (`AIplane_v2` in `.env.example`). Without it, that one test fails with "is the legacy database loaded?".
 
-The previous cohort’s chatbot (legacy mode, on the old `AIplane` sample) has its own steps in [docs/legacy/LEGACY_SETUP.md](docs/legacy/LEGACY_SETUP.md).
+The previous cohort’s chatbot (legacy mode) has its own steps in [docs/legacy/LEGACY_SETUP.md](docs/legacy/LEGACY_SETUP.md).
 
 ## Data
 
-The Port’s updated export **is not in this repo**. It contains real aircraft tail numbers and transponder codes, so it is shared privately within the team. Never commit it, or any dump of the `seatac` or `AIplane_v2` databases. `.gitignore` blocks the usual file names.
+**No Port flight records are in this repo:** no export, no database dump and no record-level extract. What is committed is structure and results: table layouts and column names (`docs/seatac_schema.sql`, `src/database/data/`), the SQL and code, and summary numbers such as averages and counts. A few individual call signs, already anonymized by the Port, are quoted as examples in the docs; one database test and one exclusion rule in `metric_rules.yaml` need them.
+
+The Port’s export contains real aircraft tail numbers and transponder codes, so it is shared privately within the team. Never commit it, or any dump of the `seatac` or `AIplane_v2` databases. `.gitignore` blocks the usual file names. Team 6’s `AIplane.sql` dump and `field_mapping.xlsx` extract held Port flight records and were removed in December 2026.
 
 ## Known issues
 

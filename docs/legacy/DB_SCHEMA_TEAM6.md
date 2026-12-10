@@ -7,7 +7,7 @@
 > What each table and column *means*, how the tables connect, and where the traps are.
 > Related docs: [PROJECT_SUMMARY.md](../PROJECT_SUMMARY.md) · [TECH_STACK.md](../TECH_STACK.md) · [DEVELOPER_GUIDE.md](../DEVELOPER_GUIDE.md) · [SETUP_GUIDE.md](../SETUP_GUIDE.md) (run it locally)
 >
-> **Source of truth:** [`SeaTac-AI/database/data/AIplane.sql`](../../src/database/data/AIplane.sql), a MySQL dump that contains both the schema and the data. Every row count and data fact below comes from parsing that file (2026-09-29), not from the older README numbers.
+> **Source of truth:** `SeaTac-AI/database/data/AIplane.sql`, a MySQL dump that contained both the schema and the data. It was removed from the repo in December 2026 because it held Port flight records; its table definitions are kept in [`AIplane_schema.sql`](../../src/database/data/AIplane_schema.sql) (no rows). Every row count and data fact below comes from parsing that file (2026-09-29), not from the older README numbers.
 
 ---
 

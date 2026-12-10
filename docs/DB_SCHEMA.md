@@ -246,7 +246,7 @@ No view has any negative durations. **Selection-date effect** (rows whose `selec
 
 ## `AIplane_v2` — the new data in Team 6's old layout (baseline only)
 
-To compare the **unchanged** old chatbot on the new data, [`build_aiplane_v2.py`](../src/database/scripts/build_aiplane_v2.py) builds `AIplane_v2`. It copies the table definitions **identically** from `AIplane.sql` (`aircraft_type`, `flight`, `flight_event`) and uses the original `INSTALL.md` mapping (15 flight columns, 14 event types) with `db_manager.py`'s mechanics.
+To compare the **unchanged** old chatbot on the new data, [`build_aiplane_v2.py`](../src/database/scripts/build_aiplane_v2.py) builds `AIplane_v2`. It copies the table definitions **identically** from [`AIplane_schema.sql`](../src/database/data/AIplane_schema.sql) (Team 6's `aircraft_type`, `flight` and `flight_event`, no rows) and uses the original `INSTALL.md` mapping (15 flight columns, 14 event types) with `db_manager.py`'s mechanics.
 
 | | Result |
 |---|---|

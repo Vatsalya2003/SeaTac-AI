@@ -11,7 +11,7 @@
 
 | | Old: `AIplane` (Team 6) | New: `seatac` |
 |---|---|---|
-| Source | 37-column Excel extract (`src/database/data/field_mapping.xlsx`), cut down from a 593-column sample | Port export `August_8_and_9_2025_Anonymized.xlsx`: 1,061 rows × 585 columns (223 non-empty), **all kept** in `raw_flight_details` |
+| Source | 37-column Excel extract (`field_mapping.xlsx`, removed from the repo in 2026-12; its column names are in [`field_mapping_columns.csv`](../src/database/data/field_mapping_columns.csv)), cut down from a 593-column sample | Port export `August_8_and_9_2025_Anonymized.xlsx`: 1,061 rows × 585 columns (223 non-empty), **all kept** in `raw_flight_details` |
 | Operating day | 2025-08-08 | 2025-08-08 (every `sea_date`) |
 | Flight legs | **725** (358 arrivals, 367 departures) | **1,061** (525 arrivals, 535 departures, **1 missed approach**) |
 | Old legs found in the new data | — | **719 of 725** match a new leg (same call sign and operation, SEA touchdown or take-off within 2 minutes). 6 don't |

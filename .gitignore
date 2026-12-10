@@ -32,7 +32,12 @@ CLAUDE.local.md
 *Anonymized*.csv
 src/database/data/private/
 
-# Dumps of the new Port data (never commit). AIplane.sql is tracked and unaffected.
+# Team 6's data files, removed in 2026-12 (Port flight records). Only AIplane_schema.sql and
+# field_mapping_columns.csv are tracked.
+src/database/data/AIplane.sql
+src/database/data/*.xlsx
+
+# Dumps of the new Port data (never commit)
 /seatac*.sql
 /AIplane_v2*.sql
 src/database/data/seatac*.sql

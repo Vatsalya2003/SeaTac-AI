@@ -35,7 +35,7 @@ These are the versions installed and running on our machine, including our uncom
 
 ```
  Browser (React app)  ──HTTP POST /api/query──►  FastAPI backend  ──SQL──►  MySQL "AIplane"
-   frontend/                                     backend/app_optimized.py      database/data/AIplane.sql
+   frontend/                                     backend/app_optimized.py      (Team 6's dump, removed in 2026-12)
         ▲                                               │
         └──────── JSON: answer + chart + table ─────────┤──► Anthropic Claude API (writes SQL, writes summary)
                                                         │

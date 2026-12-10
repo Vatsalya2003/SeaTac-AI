@@ -46,8 +46,9 @@ SeaTac-AI/
     │   ├── generate_training_data.py  Makes the training data with Groq
     │   └── seatac_*training*.json(l)  507 training examples (4 formats)
     ├── database/
-    │   ├── data/AIplane.sql           Team 6's schema + data (old sample). Only legacy mode uses this
-    │   ├── data/field_mapping.xlsx    The Excel extract the old data came from
+    │   ├── data/AIplane_schema.sql    Team 6's table layout, no rows (build_aiplane_v2.py copies it). The dump with
+    │   │                              data, AIplane.sql, was removed in 2026-12: it held Port flight records
+    │   ├── data/field_mapping_columns.csv  Column names of Team 6's Excel extract (the .xlsx was removed with it)
     │   ├── scripts/load_aerobahn.py   ★ Loads the Port's new export into the `seatac` database (rerunnable)
     │   ├── scripts/check_seatac.py    Verifies `seatac`: counts, keys, exclusions, old vs new (no averages)
     │   ├── scripts/build_aiplane_v2.py  New data in Team 6's old layout (`AIplane_v2`), for a fair baseline
@@ -162,17 +163,17 @@ Handy URLs while the backend runs:
 
 > This section is about Team 6's **old** `AIplane` import. For the Port's new export, use `load_aerobahn.py` ([§2.7](#27-the-ports-new-data-the-seatac-database)).
 
-You normally don't need this; just import `AIplane.sql`. But if you change the import logic:
+**It no longer runs from a clone:** `AIplane.sql` and `field_mapping.xlsx` were removed from the repo in December 2026 because they held Port flight records. To get Team 6's tables on the Port's current export, use `build_aiplane_v2.py` ([§2.7](#27-the-ports-new-data-the-seatac-database)). What follows is kept as a record of how the old import worked:
 
 ```bash
 pip install pandas openpyxl pymysql       # not in requirements.txt
 cd src/database/scripts
-export DB_PASSWORD=...                     # IMPORTANT: config.py otherwise falls back to a hard-coded password
+export DB_PASSWORD=...                     # config.py reads DB_* from the environment
 python db_manager.py test | import-excel | fix-nulls | verify
 ```
 
 ⚠️ **`import-excel` is broken as committed.**
-- Jo's change (commit `7feb7e9`, Mar 24) makes it read sheets named **`flights`** and **`assignments`** from `data/field_mapping.xlsx`. That file only has one sheet, `Sheet1`.
+- Jo's change (commit `7feb7e9`, Mar 24) makes it read sheets named **`flights`** and **`assignments`** from `data/field_mapping.xlsx`. That file had only one sheet, `Sheet1`.
 - The expected sheets exist in `OLD Data/technical/aerobahn_thematic_tables.xlsx` (in the team's OLD Data folder; not in this repo), so ⚠️ that's probably the file Jo used locally. This is unverified; the script also needs VDGS columns we haven't checked.
 - Also, **`import-excel` empties all three tables first** (`TRUNCATE`).
 
