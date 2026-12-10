@@ -1229,13 +1229,15 @@ def answer_source(result: Dict[str, Any]) -> str:
 
 
 class HealthResponse(BaseModel):
-    status: str
+    status: str                         # "healthy", or "degraded" when no AI key is set or the database is offline
     model: str
     modal_enabled: bool
     modal_endpoint: Optional[str]
-    claude_enabled: bool
+    claude_enabled: bool                # old name: True when an AI key is set, for Gemini too
     database_status: str
     version: str
+    llm_provider: Optional[str] = None  # "gemini" or "claude" (LLM_PROVIDER)
+    llm_status: Optional[str] = None    # "configured" (an API key is set) or "not configured"
 
 
 # ============================================================================
@@ -2099,14 +2101,19 @@ async def handle_query(request: QueryRequest):
 
 @app.get("/api/health", response_model=HealthResponse)
 async def health_check():
+    # Doesn't call the AI API, so a key that is set but invalid or over quota still shows "configured".
+    llm_configured = claude_client is not None
+    database_online = db_manager.test_connection()
     return HealthResponse(
-        status="healthy",
+        status="healthy" if llm_configured and database_online else "degraded",
         model=ACTIVE_MODEL,
         modal_enabled=False,  # Disabled for speed
         modal_endpoint=None,
-        claude_enabled=bool(claude_client),
-        database_status="online" if db_manager.test_connection() else "offline",
-        version="8.0.0"
+        claude_enabled=llm_configured,
+        database_status="online" if database_online else "offline",
+        version="8.0.0",
+        llm_provider=LLM_PROVIDER,
+        llm_status="configured" if llm_configured else "not configured",
     )
 
 

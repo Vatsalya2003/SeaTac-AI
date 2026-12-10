@@ -93,7 +93,11 @@ for i, sql in enumerate(SQLS + [None]):
     for q in QUESTIONS[6:12]:
         runs[f"{i}|{q}"] = asyncio.run(app.SeaTacAgent(FakeGenerator(sql), None, db).process_query(q))
 snap["process_query"] = runs
-snap["health"] = asyncio.run(app.health_check()).model_dump()
+# /api/health changed on purpose (2026-12): "status" is "degraded" without an AI key or database, and two
+# fields were added. test_health.py checks those; every other /health field must stay the same.
+HEALTH_CHANGED_ON_PURPOSE = {"status", "llm_provider", "llm_status"}
+snap["health"] = {k: v for k, v in asyncio.run(app.health_check()).model_dump().items()
+                  if k not in HEALTH_CHANGED_ON_PURPOSE}
 snap["root"] = asyncio.run(app.root())
 snap["successful_runs"] = sum(1 for r in runs.values() if r.get("success"))
 
