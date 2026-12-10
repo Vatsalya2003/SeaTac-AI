@@ -1,5 +1,7 @@
 # Excel to MySQL Database Import Guide
 
+> **Legacy, kept for reference.** This is the previous cohorts' import guide, moved here from `src/database/INSTALL.md` on 2026-12-09. It covers importing the old Excel extract into `AIplane`, and `db_manager.py import-excel` no longer works as committed ([DEVELOPER_GUIDE.md §2.5](../DEVELOPER_GUIDE.md#25-rebuilding-the-database-from-excel-and-why-it-currently-fails)). `build_aiplane_v2.py` still follows its column and event mappings. To load the Port's current export, use `load_aerobahn.py` ([SETUP_GUIDE.md](../SETUP_GUIDE.md)).
+
 **Database:** AIplane  
 **Purpose:** Import flight data from Excel to MySQL database
 

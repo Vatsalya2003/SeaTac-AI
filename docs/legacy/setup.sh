@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# LEGACY, kept for reference: the previous cohort's setup script, moved here from src/backend/setup.sh
+# on 2026-12-09. It sets up the old chatbot (python app.py, database "aiplane") and is not the current setup.
+# For the current system, follow README.md (Quick start) or docs/SETUP_GUIDE.md.
+#
 # SeaTac Operations Intelligence - Quick Setup Script
 # Run this to set up the project from scratch
 

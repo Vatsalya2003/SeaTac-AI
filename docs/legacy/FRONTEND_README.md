@@ -1,5 +1,7 @@
 # Frontend - Airfield Data Intelligence
 
+> **Legacy, kept for reference.** This is the previous cohorts' frontend README, moved here from `src/frontend/README.md` on 2026-12-09. It no longer matches the code: the dev server runs on port **3000** (not 5173), and the backend address is set with **`VITE_API_URL`** (not `VITE_API_BASE_URL`). For the current setup, see the [README](../../README.md) and [SETUP_GUIDE.md](../SETUP_GUIDE.md).
+
 React-based conversational interface for querying airport operational data.
 
 ## Tech Stack

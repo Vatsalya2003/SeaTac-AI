@@ -75,7 +75,7 @@ From [`backend/requirements.txt`](../src/backend/requirements.txt):
 
 | Technology | Version | What for | Why chosen |
 |---|---|---|---|
-| **Python** | ⚠️ 3.11 suggested | Language | [`setup.sh`](../src/backend/setup.sh) asks for 3.11+, and the Modal images use 3.11. The README says 3.8+ (probably stale) |
+| **Python** | ⚠️ 3.11 suggested | Language | [`setup.sh`](legacy/setup.sh) (previous cohort's, now in `docs/legacy/`) asks for 3.11+, and the Modal images use 3.11. The README says 3.8+ (probably stale) |
 | **FastAPI** | `0.109.0` | HTTP API: `/`, `/api/query`, `/api/health`, plus automatic docs at `/docs` | "Introduced Pydantic type validation and enhanced request modeling, improving LLM integration reliability" (mid-term PDF p.10; also p.6). It replaced Fall 2025's Flask |
 | **Uvicorn** | `0.27.0` (`[standard]`) | The server process that runs FastAPI | Standard choice for FastAPI. ❓ No specific reason documented |
 | **Pydantic** | `2.6.0` (we changed it to `>=2.12.5,<3`; see the current-build section above) | Request and response models (`QueryRequest`, `QueryResponse`, `HealthResponse`) | Same reason as FastAPI (mid-term p.10) |

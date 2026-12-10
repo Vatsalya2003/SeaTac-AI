@@ -1,5 +1,7 @@
 # Database - Airfield Data Intelligence
 
+> **Legacy, kept for reference.** This is the previous cohorts' database README, moved here from `src/database/README.md` on 2026-12-09. It describes the old `AIplane` database (the 725-flight sample), which only legacy mode uses. The current system uses the `seatac` database: start with [DB_GUIDE.md](../DB_GUIDE.md). Paths below are relative to `src/database/`.
+
 MySQL database for Seattle-Tacoma International Airport flight operations data.
 
 ## Overview
@@ -176,7 +178,7 @@ export DB_PASSWORD=your_password
 
 ## Documentation
 
-- [INSTALL.md](INSTALL.md) - Complete installation and import guide
+- [DATABASE_INSTALL.md](DATABASE_INSTALL.md) - Complete installation and import guide
 - [Schema ERD](https://lucid.app/lucidchart/6121bb49-c697-4003-b0b7-ea7448717f1f/) - Visual diagram
 
 ## Requirements

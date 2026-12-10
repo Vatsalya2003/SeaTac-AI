@@ -5,7 +5,7 @@ for a fair baseline.
 
 Faithful to what produced the committed AIplane.sql:
   - table definitions are copied from data/AIplane.sql
-  - column and event mapping from INSTALL.md (15 flight columns, 14 event types)
+  - column and event mapping from docs/legacy/DATABASE_INSTALL.md (15 flight columns, 14 event types)
   - mechanics from db_manager.py: location tagged by event family (gate / runway / taxiway),
     operation cleaned to DEPARTURE/ARRIVAL (anything else -> NULL, no events), aircraft types
     inserted with ON DUPLICATE KEY UPDATE weight_class, missing types grouped into UNKNOWN_###.
@@ -32,7 +32,7 @@ from load_aerobahn import DATABASE_DIR, DEFAULT_ENV_FILE, clean, db_settings, qu
 OLD_DUMP = DATABASE_DIR / "data" / "AIplane.sql"
 PROTECTED = {"aiplane", "seatac", "mysql", "sys", "information_schema", "performance_schema"}
 
-FLIGHT_MAP = {  # INSTALL.md "Table 2: flight Mapping"; new export uses (PDT) instead of (US Pacific)
+FLIGHT_MAP = {  # docs/legacy/DATABASE_INSTALL.md "Table 2: flight Mapping"; new export uses (PDT) instead of (US Pacific)
     "call_sign": "Call Sign",
     "flight_ID": "Flight ID",
     "aircraft_type": "Aircraft Type (AODB)",
@@ -50,7 +50,7 @@ FLIGHT_MAP = {  # INSTALL.md "Table 2: flight Mapping"; new export uses (PDT) in
 }
 AIRCRAFT_MAP = ["Aircraft Type (AODB)", "Weight Class (ICAO)", "Wake Category (Aerobahn)", "Wingspan (feet)", "Wingspan (meters)"]
 GATE, RUNWAY, TAXIWAY = "Gate Assigned (Aerobahn)", "Runway Assigned (Aerobahn)", "Taxiway Used to Enter/Exit Runway"
-EVENT_MAP = [  # INSTALL.md "Event Type Mappings": (event_type, source column, event_source, location column)
+EVENT_MAP = [  # docs/legacy/DATABASE_INSTALL.md "Event Type Mappings": (event_type, source column, event_source, location column)
     ("Scheduled_Off_Block", "Scheduled Off Block Time (Aerobahn) (PDT)", "Aerobahn", GATE),
     ("Actual_Off_Block", "Actual Off Block Time (Aerobahn) (PDT)", "Aerobahn", GATE),
     ("Movement_Area_Entrance", "Movement Area Entrance Time (PDT)", "Aerobahn", TAXIWAY),
@@ -147,7 +147,7 @@ def main():
                 cur.execute(f"INSERT INTO flight ({', '.join(cols)}) VALUES ({', '.join(['%s'] * len(cols))})",
                             [values[c] for c in cols])
 
-            # fix-nulls (INSTALL.md step 4): group missing types by the first Excel row of each call sign
+            # fix-nulls (docs/legacy/DATABASE_INSTALL.md step 4): group missing types by the first Excel row of each call sign
             cur.execute("SELECT DISTINCT call_sign FROM flight WHERE aircraft_type IS NULL")
             null_call_signs = [x[0] for x in cur.fetchall()]
             first_row = {}
