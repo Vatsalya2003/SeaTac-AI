@@ -8,7 +8,7 @@ Query modes (QUERY_MODE):
 - legacy: the previous cohort's chatbot, kept unchanged as the "before" baseline: the AI writes SQL on DB_NAME
   and it runs as DB_USER. Used only when QUERY_MODE=legacy is set; it prints a warning at startup.
 
-AI provider (LLM_PROVIDER): gemini or claude. The client is kept in the variable claude_client for both.
+AI provider (LLM_PROVIDER): gemini (the default) or claude. The client is kept in the variable claude_client for both.
 """
 
 from fastapi import FastAPI, HTTPException, Request
@@ -51,8 +51,8 @@ app.add_middleware(
 CLAUDE_API_KEY = os.getenv('CLAUDE_API_KEY')
 CLAUDE_MODEL = os.getenv('CLAUDE_MODEL', 'claude-sonnet-4-20250514')  # Latest fast model
 
-# LLM provider: "claude" (default) or "gemini"
-LLM_PROVIDER = os.getenv('LLM_PROVIDER', 'claude').strip().lower()
+# LLM provider: "gemini" (default) or "claude"
+LLM_PROVIDER = (os.getenv('LLM_PROVIDER') or 'gemini').strip().lower()
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
 GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-3.6-flash')
 
