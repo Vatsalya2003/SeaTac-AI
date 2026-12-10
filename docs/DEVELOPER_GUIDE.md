@@ -19,13 +19,16 @@
 
 ```
 SeaTac-AI/
-├── README.md                          Team 6's README (partly out of date; see §6)
-├── LICENSE                            Apache 2.0 (the README says MIT; see §6)
+├── README.md                          Overview, current status and quick start (templates mode)
+├── HANDOFF.md                         Known limitations and next steps for whoever takes the project over
+├── LICENSE                            Apache 2.0
 ├── AI_USE.md                          How the team used AI tools (course rubric)
 ├── docs/                              Project Plan PDF, these guides, QUERY_EXAMPLES.md (from Fall 2025)
 │   ├── DB_SCHEMA.md                   ★ New `seatac` database: tables, columns, views, checks
 │   ├── DATA_CHANGES.md                Old sample vs the Port's updated export
-│   └── legacy/DB_SCHEMA_TEAM6.md      Team 6's `AIplane` schema (still used by the chatbot)
+│   ├── legacy/DB_SCHEMA_TEAM6.md      Team 6's `AIplane` schema (used by legacy mode only)
+│   ├── legacy/LEGACY_SETUP.md         The previous cohort's setup steps (`AIplane`, legacy mode)
+│   └── legacy/…                       Previous cohorts' frontend and database READMEs, import guide, setup.sh
 └── src/
     ├── backend/
     │   ├── app_optimized.py           ★ LIVE server (v8.0). QUERY_MODE picks legacy / views / templates (§3)
@@ -37,14 +40,13 @@ SeaTac-AI/
     │   ├── app.py                     Older server (v7.4): Modal CodeLlama writes SQL, Claude checks it
     │   ├── requirements.txt           Backend Python packages
     │   ├── Procfile, railway.json     Railway deployment (runs app_optimized)
-    │   ├── setup.sh                   Setup helper (stale: mentions Gemini)
     │   ├── app.spec                   Stale PyInstaller file from Fall 2025
     │   ├── modal_finetune.py          Fine-tunes CodeLlama-7B on Modal
     │   ├── modal_serve.py             Serves the fine-tuned model on Modal
     │   ├── generate_training_data.py  Makes the training data with Groq
     │   └── seatac_*training*.json(l)  507 training examples (4 formats)
     ├── database/
-    │   ├── data/AIplane.sql           Team 6's schema + data (old sample). The chatbot still uses this
+    │   ├── data/AIplane.sql           Team 6's schema + data (old sample). Only legacy mode uses this
     │   ├── data/field_mapping.xlsx    The Excel extract the old data came from
     │   ├── scripts/load_aerobahn.py   ★ Loads the Port's new export into the `seatac` database (rerunnable)
     │   ├── scripts/check_seatac.py    Verifies `seatac`: counts, keys, exclusions, old vs new (no averages)
@@ -56,8 +58,7 @@ SeaTac-AI/
     │   ├── metric_rules.yaml          ★ Metric definitions, groupings, limits; Q1–Q10 → metric
     │   ├── requirements.txt           Packages for the database scripts
     │   ├── scripts/db_manager.py      Old Excel → MySQL import tool (currently broken; see §2.5)
-    │   ├── scripts/config.py          DB settings for db_manager
-    │   └── README.md, INSTALL.md      Old DB docs (describe `AIplane`)
+    │   └── scripts/config.py          DB settings for db_manager
     ├── frontend/
     │   ├── src/App.tsx                ★ Main UI: login, chat threads, sending questions
     │   ├── src/api/query.ts           ★ The only place that calls the backend
@@ -145,7 +146,7 @@ For the older `app.py` only: `MODAL_ENDPOINT=<url>` and `USE_MODAL_MODEL=true` (
 
 > **`anthropic` must stay below 1.0.** Version 1.x removed the `temperature` argument this code passes to every Claude call, so unpinned installs failed silently into the fallbacks. `requirements.txt` now pins `anthropic>=0.21.0,<1`; this is also uncommitted. Moving to 1.x, or to newer Claude models that reject `temperature`, means removing those arguments.
 
-> These names (`DB_*`, `CLAUDE_API_KEY`) differ from the Fall 2025 names (`DATABASE_*`, `GEMINI_API_KEY`). `src/backend/setup.sh` still prints the old Gemini instructions.
+> These names (`DB_*`, `CLAUDE_API_KEY`) differ from the Fall 2025 names (`DATABASE_*`, `GEMINI_API_KEY`). The old `setup.sh` (now [`docs/legacy/setup.sh`](legacy/setup.sh)) still prints the old Gemini instructions.
 
 Handy URLs while the backend runs:
 - http://localhost:8000/api/health shows the Claude and DB status.
@@ -232,7 +233,7 @@ pytest -q
 
 **Run part of the suite:** `pytest -q tests/test_03_rules.py`, or `pytest -q -k midnight`.
 
-**Backend tests** (`src/backend/tests/`, 174 tests). They need MySQL, the `seatac` database and `seatac_reader`, and **never call an AI API** (fake intent clients stand in for the AI):
+**Backend tests** (`src/backend/tests/`, 191 tests). They need MySQL, the `seatac` database and `seatac_reader`, plus the legacy database named by `DB_NAME` (`AIplane_v2` from `build_aiplane_v2.py`, or `AIplane` from the dump) for `test_legacy_unchanged.py`. They **never call an AI API** (fake intent clients stand in for the AI):
 
 ```bash
 cd src/backend && source venv/bin/activate
@@ -241,7 +242,8 @@ PYTHONUTF8=1 python -m pytest -q
 
 | File | What it checks |
 |---|---|
-| `test_legacy_unchanged.py` | Legacy mode behaves exactly like the committed code (snapshot in `legacy_snapshot.py`) |
+| `test_legacy_unchanged.py` | Legacy mode behaves exactly like the committed code (snapshot in `legacy_snapshot.py`). One exception on purpose: `/api/health`'s `status` and its `llm_provider` / `llm_status` fields |
+| `test_health.py` | `/api/health` is `healthy` only with an AI key set and MySQL online; otherwise `degraded`, with `llm_status` `not configured` when no key is set (no MySQL needed) |
 | `test_views_mode.py` | Stage 1: the SQL checks, the read-only connection, the answer text written in code |
 | `test_templates.py` | Stage 2: every Q1–Q10 number against `PRJ/TEN_GROUND_TRUTH_ANSWERS.md`; the same question gives the same SQL twice; values passed as `%s` parameters; invalid intents; another date gives "No data"; the answer layout; intent JSON validation; keyword routing for all 20 ground-truth phrasings; fallback to views mode labelled `ai_sql` |
 
@@ -260,20 +262,21 @@ grep -ci "^insert" docs/seatac_schema.sql                          # must print 
 
 ## 3. How a question flows through the system, end to end
 
-### The data layer (new) — not wired to the chatbot yet
+### The data layer and the three query modes
 
 ```
  Port export (.xlsx, private) ──load_aerobahn.py──► MySQL `seatac`
                                                        raw_flight_details → flights + aircraft_types → metric views
                                                                                                       (rules: metric_rules.yaml)
- Chatbot (below) ─────────────────────────────────► MySQL `AIplane`  (Team 6's old sample, unchanged)
+ Chatbot, QUERY_MODE=templates or views ──────────► `seatac` views, as the read-only user `seatac_reader`
+ Chatbot, QUERY_MODE unset (legacy) ──────────────► MySQL `AIplane` (Team 6's old sample, unchanged)
 ```
 
-⚠️ **The chatbot still queries Team 6's `AIplane` database.** The new `seatac` views are built and verified, but `app_optimized.py` doesn't use them yet. Switching means pointing `DB_NAME` at `seatac` *and* rewriting the prompt/SQL step to use the views and `metric_rules.yaml`, since the table names differ. `AIplane_v2` (the new data in the old layout) exists so the unchanged chatbot can be tested on the new data as a baseline.
+The current system is **templates mode**: it queries the `seatac` views as `seatac_reader` (see [the templates-mode path](#the-templates-mode-path-query_modetemplates-stage-2) below), and so does views mode. Only legacy mode, kept unchanged as the "before" baseline, still queries Team 6's `AIplane` database. `AIplane_v2` (the new data in the old layout) exists so the unchanged chatbot can be tested on the new data.
 
-### The chatbot path
+### The legacy chatbot path (QUERY_MODE unset)
 
-This traces the **live** path (`app_optimized.py`). Line numbers are for commit `111fd5a`.
+This traces the **legacy** path (`app_optimized.py` with `QUERY_MODE` unset), the chatbot we inherited. Line numbers are for commit `111fd5a`.
 
 ```
 User types ─► App.tsx ─► api/query.ts ─POST /api/query─► handle_query
@@ -473,8 +476,8 @@ Ordered by severity within each group. **(Verified)** means we reproduced it by 
 ### Inherited from Fall 2025 (still present)
 
 - **The Electron app can't be built or run.** There's no root `package.json`. `src/electron/main.js` loads `airportlogo.png` (the real file is `aiportlogo.png`), loads `../frontend/index.html` instead of the build output, and expects a Windows-only `app.exe` backend.
-- **The docs are stale.** [`src/database/README.md`](../src/database/README.md), [`INSTALL.md`](../src/database/INSTALL.md) and [`docs/QUERY_EXAMPLES.md`](QUERY_EXAMPLES.md) are unchanged since Fall 2025. They describe 14 event types, Flask, and a "Gate Availability" query type that the data can't support (there's no gate-schedule data).
-- **The frontend README** says port 5173 and `VITE_API_BASE_URL`. The real values are 3000 and `VITE_API_URL`.
+- **The docs are stale.** The old database README and import guide (moved to [`docs/legacy/DATABASE_README.md`](legacy/DATABASE_README.md) and [`docs/legacy/DATABASE_INSTALL.md`](legacy/DATABASE_INSTALL.md) on 2026-12-09) and [`docs/QUERY_EXAMPLES.md`](QUERY_EXAMPLES.md) are unchanged since Fall 2025. They describe 14 event types, Flask, and a "Gate Availability" query type that the data can't support (there's no gate-schedule data).
+- **The old frontend README** ([`docs/legacy/FRONTEND_README.md`](legacy/FRONTEND_README.md) since 2026-12-09) says port 5173 and `VITE_API_BASE_URL`. The real values are 3000 and `VITE_API_URL`.
 - **Unused Figma Make components** (§4, dead code).
 
 ---

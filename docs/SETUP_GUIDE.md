@@ -5,7 +5,7 @@
 > A step-by-step guide to get the app running locally. It takes about 15 minutes.
 > Background: [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) · How the code works: [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) · Database: [DB_SCHEMA.md](DB_SCHEMA.md)
 >
-> **Tested on 2026-10-01** on macOS (Apple Silicon) with MySQL 8.4.8, Python 3.12 and Node 22. The installs, the backend start and the frontend start all worked. **Baseline steps (Step 7) checked on 2026-10-20**: `build_aiplane_v2.py` output (1,061 flights, 11,975 events), the backend with Gemini (`gemini-2.5-flash`) connected to `AIplane_v2` (`/api/health` online), and the frontend loading. **Google shut down `gemini-2.5-flash` on 2026-10-16**; the default is now `gemini-3.6-flash`, which hasn't been re-tested here yet. Windows steps are written out but **⚠️ not tested yet**; if you're on Windows, please fix anything that's wrong. **Step 8 (templates mode) was run on Windows 10 on 2026-11-13** with MySQL 8.0.41, Python 3.12, Git Bash and `gemini-3.6-flash`: 174 backend tests passed (after the 2026-11-14 rule change), and all 10 Port questions matched the ground truth in the chatbot.
+> **Tested on 2026-10-01** on macOS (Apple Silicon) with MySQL 8.4.8, Python 3.12 and Node 22. The installs, the backend start and the frontend start all worked. **Baseline steps (Step 7) checked on 2026-10-20**: `build_aiplane_v2.py` output (1,061 flights, 11,975 events), the backend with Gemini (`gemini-2.5-flash`) connected to `AIplane_v2` (`/api/health` online), and the frontend loading. **Google shut down `gemini-2.5-flash` on 2026-10-16**; the default is now `gemini-3.6-flash`, which hasn't been re-tested here yet. Windows steps are written out but **⚠️ not tested yet**; if you're on Windows, please fix anything that's wrong. **Step 8 (templates mode) was run on Windows 10 on 2026-11-13** with MySQL 8.0.41, Python 3.12, Git Bash and `gemini-3.6-flash`: 174 backend tests passed (after the 2026-11-14 rule change), and all 10 Port questions matched the ground truth in the chatbot. **Re-checked on 2026-12-09** from a fresh clone of `main` on macOS, on an empty MySQL 8.4.8 server, with Python 3.12 and Node 22: Steps 6 and 8 worked, and the tests gave 99 passed + 1 skipped (database) and 186 passed (backend; 191 since `test_health.py` was added the same day).
 
 ---
 
@@ -44,10 +44,9 @@ MySQL "AIplane"      Claude or Gemini API (needs a key)
 ```bash
 git clone https://github.com/Vatsalya2003/SeaTac-AI.git
 cd SeaTac-AI
-git checkout test_1
 ```
 
-> **Use the `test_1` branch.** `main` doesn't have the new database scripts (`load_aerobahn.py`, `build_aiplane_v2.py`), the Gemini option or the baseline steps yet. Everything below assumes `test_1`.
+Everything below uses the `main` branch, which `git clone` checks out.
 
 ---
 
@@ -142,11 +141,12 @@ uvicorn app_optimized:app --reload --port 8000
 **Check it:** open http://localhost:8000/api/health. With Option A (Gemini) you should see:
 
 ```json
-{"status":"healthy","model":"gemini-3.6-flash","modal_enabled":false,"modal_endpoint":null,"claude_enabled":true,"database_status":"online","version":"8.0.0"}
+{"status":"healthy","model":"gemini-3.6-flash","modal_enabled":false,"modal_endpoint":null,"claude_enabled":true,"database_status":"online","version":"8.0.0","llm_provider":"gemini","llm_status":"configured"}
 ```
 
+- **`"status": "healthy"`** means an AI key is set and MySQL is connected. **`"degraded"`** means one of them is missing: check `llm_status` and `database_status`.
 - **`"database_status": "online"`** means MySQL is connected.
-- **`"claude_enabled": true`** means an AI key is configured. The field has an old name: it's `true` for Gemini too.
+- **`"llm_status": "configured"`** means an API key is set for `llm_provider`. `"not configured"` means the key (or `LLM_PROVIDER=gemini`) is missing. `claude_enabled` says the same under its old name; it's `true` for Gemini too.
 - **`"model"`** shows the model actually in use (`gemini-3.6-flash`, or the Claude model with Option B). `/api/health` doesn't call Gemini, so it can't tell you whether the model is still available: ask one question to check.
 
 The terminal also prints `🤖 LLM provider: gemini ✅` and `Model: gemini-3.6-flash` at startup. If it prints `LLM provider 'gemini': NOT CONFIGURED (missing API key) ❌`, the key is missing (see Troubleshooting).
@@ -236,7 +236,7 @@ You should see 1,061 legs (525 arrivals, 535 departures, 1 missed approach), `du
 
 We test the **unchanged** chatbot on the Port's new data to get our "before" score.
 
-1. Complete Steps 1–6 on the `test_1` branch (6a and 6b are enough; you don't need `seatac`).
+1. Complete Steps 1–6 (6a and 6b are enough; you don't need `seatac`).
 2. Build the baseline database (in the `src/database` venv):
    ```bash
    cd SeaTac-AI/src/database/scripts
@@ -279,7 +279,7 @@ In templates mode the AI **never writes SQL**. It only decides which of the Port
 **You need:**
 - the `seatac` database (Step 6);
 - `SEATAC_READER_PASSWORD` in `src/backend/.env`;
-- the read-only user `seatac_reader` created with that password. Running the database tests once creates it (`cd src/database && pytest -q`), or run `python scripts/create_reader.py` in the `src/database` venv.
+- the read-only user `seatac_reader` created with that password. Running the database tests once creates it (`cd src/database && SEATAC_DATA_FILE=/path/to/...xlsx pytest -q`; expect 99 passed, 1 skipped), or run `python scripts/create_reader.py` in the `src/database` venv.
 
 **Start the backend in templates mode.** Set `QUERY_MODE` when you start the server, **not in `.env`**, because a `QUERY_MODE` line in `.env` breaks the legacy tests:
 
@@ -309,11 +309,11 @@ The startup log says templates mode is on. Leave `QUERY_MODE` unset for the old 
 
 All 10 questions and their expected numbers are in `PRJ/TEN_GROUND_TRUTH_ANSWERS.md` and in the comments of [`src/database/sql/question_queries.sql`](../src/database/sql/question_queries.sql). For Q7 and Q10, the team rules from 2026-11-14 apply: Q7 = 1,053 flights and Q10 19:00 = 58, not the ground-truth file's 1,055 and 57. See [STAGE2_CHANGES.md §4](STAGE2_CHANGES.md#4-decisions-we-made-and-why).
 
-**Run the backend tests** (no AI calls; they need MySQL and the `seatac` database):
+**Run the backend tests** (no AI calls). They need MySQL, the `seatac` database, and the legacy database named by `DB_NAME` (`AIplane` from Step 2, or `AIplane_v2` from Step 7) for `test_legacy_unchanged.py`:
 
 ```bash
 cd src/backend && source venv/bin/activate
-PYTHONUTF8=1 python -m pytest -q          # expect 174 passed
+PYTHONUTF8=1 python -m pytest -q          # expect 191 passed
 ```
 
 On Windows, `PYTHONUTF8=1` is required (PowerShell: `$env:PYTHONUTF8=1; python -m pytest -q`). Without it, `test_legacy_unchanged.py` fails reading emoji from `git show`.
@@ -345,9 +345,9 @@ Stop either server with **Ctrl + C**.
 | `Permission denied` when starting MySQL on macOS | You need `sudo` for the official installer's server (Step 2a) |
 | `/api/health` shows `"database_status": "offline"` | MySQL not running, wrong `DB_PASSWORD`, or `DB_NAME` isn't exactly `AIplane` (or `AIplane_v2` for baseline testing) |
 | Every question shows `HTTP 500: {"detail":"Error: 503: No SQL generator configured"}` (Claude) | `CLAUDE_API_KEY` is missing from `src/backend/.env`. Add it and restart the backend |
-| Same `HTTP 500 … No SQL generator configured` message with Gemini; the startup log says `LLM provider 'gemini': NOT CONFIGURED (missing API key) ❌`, and `/api/health` shows `"claude_enabled": false` | `GEMINI_API_KEY` is missing (or empty) while `LLM_PROVIDER=gemini`. Add your key and restart the backend |
-| Backend won't start: `ModuleNotFoundError: No module named 'google'` | The Gemini package isn't installed. Run `pip install -r requirements.txt` in the `src/backend` venv (you need the `test_1` version of the file) |
-| Answers look random (`Found 10 results.`) or greetings are canned, and the log shows `SQL generation error: 404 NOT_FOUND …` saying the model is **no longer available** (`/api/health` still says healthy, because it never calls Gemini) | The Gemini model has been shut down. `gemini-2.5-flash` was retired on 2026-10-16. Pull `test_1` (the default is now `gemini-3.6-flash`) and set `GEMINI_MODEL=gemini-3.6-flash` in `src/backend/.env`, or delete that line to use the default. A `GEMINI_MODEL` line left at the old model overrides the new default. Restart the backend |
+| Same `HTTP 500 … No SQL generator configured` message with Gemini; the startup log says `LLM provider 'gemini': NOT CONFIGURED (missing API key) ❌`, and `/api/health` shows `"status": "degraded"` with `"llm_status": "not configured"` | `GEMINI_API_KEY` is missing (or empty) while `LLM_PROVIDER=gemini`. Add your key and restart the backend |
+| Backend won't start: `ModuleNotFoundError: No module named 'google'` | The Gemini package isn't installed. Run `pip install -r requirements.txt` in the `src/backend` venv |
+| Answers look random (`Found 10 results.`) or greetings are canned, and the log shows `SQL generation error: 404 NOT_FOUND …` saying the model is **no longer available** (`/api/health` still says healthy, because it never calls Gemini) | The Gemini model has been shut down. `gemini-2.5-flash` was retired on 2026-10-16. Pull `main` (the default is now `gemini-3.6-flash`) and set `GEMINI_MODEL=gemini-3.6-flash` in `src/backend/.env`, or delete that line to use the default. A `GEMINI_MODEL` line left at the old model overrides the new default. Restart the backend |
 | Answers look random (`Found 10 results.`) and the log shows `SQL generation error` | The AI call failed: a wrong or expired key, a Gemini "high demand" 503, or the free-tier limit. Check the log line, wait, and ask again |
 | Questions return an authentication error | The Claude key is wrong or expired, or it's still a placeholder |
 | `pip install` fails building `pydantic-core` | Your Python is too new. Recreate the venv with Python 3.12 (Step 3) |
@@ -362,7 +362,6 @@ Stop either server with **Ctrl + C**.
 
 ## Things that look like setup steps but aren't
 
-The project's own `README.md` mentions these. **Ignore them**:
-- `cp .env.example .env`: the file doesn't exist. Create `.env` by hand (Step 3).
+The previous cohort's `README.md` mentioned these. **Ignore them**:
 - `npm install` / `npm run dev` **in the root folder**: there's no root `package.json`. The Electron desktop app can't run yet.
 - `QUICK_START.md`, `MODAL_API_KEY`: these don't exist or aren't used.
