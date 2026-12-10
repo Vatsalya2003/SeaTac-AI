@@ -59,7 +59,7 @@ How a request moves through this is explained step by step in [DEVELOPER_GUIDE.m
 | **react-markdown + remark-gfm** | `^10.1.0`, `^4.0.1` | Renders the assistant's text as Markdown ([`ChatMessage.tsx`](../src/frontend/src/components/ChatMessage.tsx)) | ❓ No documented reason found |
 | **lucide-react** | `^0.487.0` | Icons | Came with the Figma Make/shadcn template |
 | **serve** | `^14.2.0` | `npm run serve` serves the built app on `$PORT` (used for the Railway deployment) | ❓ No documented reason found |
-| Browser `localStorage` | — | Stores chat history (key `aiport_chat_threads_v7_0_fixed`) and the "logged-in" user (`aiport_user`) | ❓ No documented reason found. Chats never leave the browser |
+| Browser `localStorage` | — | Stores chat history (key `aiport_chat_threads_v7_0_fixed`) and the sidebar settings. There is no login | ❓ No documented reason found. Chats never leave the browser |
 
 **Listed in `package.json` but not used by our code:** `react-chartjs-2`, `recharts` (only in the unused shadcn `ui/chart.tsx`), `highlight.js`, `rehype-highlight`, `react-hook-form`, `embla-carousel-react`, `cmdk`, `vaul`, `input-otp`, `react-day-picker` and others. These are leftovers from the template.
 

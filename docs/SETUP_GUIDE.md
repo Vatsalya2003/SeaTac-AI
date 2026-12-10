@@ -163,7 +163,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:3000** and log in with one of the demo accounts (ask the team lead; they're defined in `src/frontend/src/App.tsx`). There's no real login.
+Open **http://localhost:3000**. The chat opens directly: there is no login (see [HANDOFF.md](../HANDOFF.md)).
 
 ---
 
