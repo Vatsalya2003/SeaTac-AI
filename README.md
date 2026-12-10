@@ -14,16 +14,17 @@ SeaTac has limited space to grow, so the Port relies on data to run its runways,
 
 This project lets leaders ask those questions in plain English. The goal for this term is **trust**: every answer must either be correct, with the definition and sample size it used, or clearly explain why the data can’t answer the question.
 
-## Current status (October 2026)
+## Current status (December 2026)
 
 | Area | Status |
 |---|---|
-| Chatbot (web app + API) | Runs locally on the previous cohort’s database (`AIplane`). Not yet switched to the new views |
-| New database (`seatac`) | Built from the Port’s updated export: raw table, clean `flights` table, `aircraft_types` and 7 metric views (plus one helper view) |
-| Baseline database (`AIplane_v2`) | The new data in the previous cohort’s table layout, so the unchanged chatbot can be tested fairly |
-| Question definitions | Confirmed by the Port for all 10 priority questions; Q3 boundary and Q7 details (section-entry timing, Tango/Hotel/Whiskey, `B_SSR`) still pending |
-| Expected answers | Being calculated by hand by the team |
-| Accuracy testing | Not started; baseline run next |
+| Chatbot (web app + API) | **Templates mode** (`QUERY_MODE=templates`) is the current system. Gemini (`gemini-3.6-flash`) only decides which of the Port’s 10 questions was asked. A tested SQL query then answers it as the read-only user `seatac_reader`, and the answer states the definition and sample size. If Gemini is unavailable, a keyword match picks the question. Other questions fall back to views mode (AI-written SQL on the `seatac` views, checked before it runs) and are labelled as AI-generated |
+| Database (`seatac`) | Built from the Port’s updated export: 1,061 flight legs on 2025-08-08 (525 arrivals, 535 departures, 1 missed approach), with a raw table, a clean `flights` table, `aircraft_types` and 10 views |
+| Question definitions | Confirmed by the Port for all 10 questions. Q3 (hatched-area boundary), Q7 (section-entry time, approximated) and Q10 (counting the one take-off with no runway) are marked provisional until the Port confirms them |
+| Accuracy | All 10 answers match the team’s hand-calculated expected answers (Q7 and Q10 follow the team rules of 2026-11-14; see [STAGE2_CHANGES.md](docs/STAGE2_CHANGES.md)). The 20 expected-answer wordings (2 per question), asked 3 times each on 2026-12-09, gave 60 correct answers out of 60 |
+| Tests | Database: 99 passed, 1 skipped on purpose. Backend: 191 passed. Neither suite calls an AI API |
+| Legacy mode | The previous cohort’s chatbot (AI-written SQL on the old `AIplane` sample) is kept unchanged as the “before” baseline. Its setup is in [docs/legacy/LEGACY_SETUP.md](docs/legacy/LEGACY_SETUP.md) |
+| Known limitations and next steps | [HANDOFF.md](HANDOFF.md) |
 
 ## The Port’s 10 priority questions
 
@@ -65,6 +66,7 @@ The Electron desktop wrapper from Fall 2025 is still in `src/electron/` but can�
 ```
 SeaTac-AI/
 ├── AI_USE.md                 How AI tools were used, and how we verified the output
+├── HANDOFF.md                Known limitations and next steps
 ├── LICENSE
 ├── README.md
 ├── docs/
@@ -78,7 +80,7 @@ SeaTac-AI/
 │   ├── SETUP_GUIDE.md        Step-by-step local setup
 │   ├── PROPOSAL_FACT_CHECK.md
 │   ├── QUERY_EXAMPLES.md
-│   ├── legacy/               The previous cohort’s schema doc
+│   ├── legacy/               The previous cohorts’ versions: old setup steps (LEGACY_SETUP.md), schema doc, READMEs, setup.sh
 │   └── SeaTac-AI_Project_Plan_V3.pdf
 └── src/
     ├── backend/              FastAPI chatbot (app_optimized.py is the live server)
@@ -97,27 +99,77 @@ New to the database? Start with [docs/DB_GUIDE.md](docs/DB_GUIDE.md), then [docs
 
 ## Quick start
 
-Needs MySQL 8+, Python 3.11/3.12 and Node 18+. The full, tested walkthrough is in [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md).
+**You need:**
+- MySQL 8.0+, Python 3.11 or 3.12, and Node 18+
+- a free Gemini API key: create one at https://aistudio.google.com (Get API key)
+- the Port’s export `August_8_and_9_2025_Anonymized.xlsx`, which is private and not in this repo
+
+Windows commands and troubleshooting are in [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md). Start each block below from the `SeaTac-AI` folder.
+
+**1. Get the code and create the settings file**
 
 ```bash
-# 1. Clone and load the chatbot's current database (AIplane)
 git clone https://github.com/Vatsalya2003/SeaTac-AI.git && cd SeaTac-AI
-mysql -u root -p -e "source src/database/data/AIplane.sql"
+cp src/backend/.env.example src/backend/.env
+```
 
-# 2. Backend: create src/backend/.env by hand with your LLM key and DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME=AIplane
+Then edit `src/backend/.env`:
+- **`LLM_PROVIDER=gemini`** and **`GEMINI_API_KEY=`** your key. Without `LLM_PROVIDER=gemini`, the backend looks for a Claude key instead and the AI is switched off.
+- **`DB_USER` / `DB_PASSWORD`:** a MySQL account that can create databases. Only the loader and the tests use it.
+- **`SEATAC_READER_PASSWORD`:** pick a strong password for the chatbot’s read-only login, `seatac_reader`.
+
+**2. Build the `seatac` database (required) and the read-only user**
+
+```bash
+cd src/database
+python3.12 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+cd scripts
+python load_aerobahn.py --file /path/to/August_8_and_9_2025_Anonymized.xlsx   # drops and rebuilds `seatac` only
+python check_seatac.py      # expect 1,061 legs: 525 arrivals, 535 departures, 1 missed approach
+python create_reader.py     # creates seatac_reader: SELECT on the seatac views only
+deactivate && cd ../../..   # back to the SeaTac-AI folder
+```
+
+The scripts read `DB_*` and `SEATAC_READER_PASSWORD` from `src/backend/.env`.
+
+**3. Start the backend in templates mode** (keep this terminal open)
+
+```bash
 cd src/backend
 python3.12 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-uvicorn app_optimized:app --reload --port 8000     # check http://localhost:8000/api/health
-
-# 3. Frontend (second terminal)
-cd src/frontend && npm install && npm run dev      # open http://localhost:3000
-
-# 4. Optional: build the new seatac database from the Port's file (obtained privately)
-cd src/database && python3.12 -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
-cd scripts && python load_aerobahn.py --file /path/to/August_8_and_9_2025_Anonymized.xlsx && python check_seatac.py
+QUERY_MODE=templates uvicorn app_optimized:app --port 8000
 ```
+
+The startup log should say `Query mode: templates`. Then open http://localhost:8000/api/health:
+- **Ready:** `"status":"healthy"` and `"database_status":"online"`.
+- **Gemini key or `LLM_PROVIDER` missing:** `"status":"degraded"` with `"llm_status":"not configured"`. The 10 questions still work when the keyword match recognises the wording; anything else can’t be answered until the key is set.
+
+In templates mode the backend always connects as `seatac_reader`, whatever `DB_USER` says.
+
+**4. Start the frontend** (a second terminal)
+
+```bash
+cd src/frontend && npm install && npm run dev      # open http://localhost:3000
+```
+
+**Optional: run the tests** (no AI calls)
+
+```bash
+cd src/database && source venv/bin/activate
+SEATAC_DATA_FILE=/path/to/August_8_and_9_2025_Anonymized.xlsx pytest -q   # expect 99 passed, 1 skipped (rebuilds `seatac`)
+python scripts/build_aiplane_v2.py --file /path/to/August_8_and_9_2025_Anonymized.xlsx   # old-layout copy for the legacy-mode test
+```
+
+```bash
+cd src/backend && source venv/bin/activate
+python -m pytest -q                                                        # expect 191 passed
+```
+
+`test_legacy_unchanged.py` runs the old chatbot on the database named by `DB_NAME` (`AIplane_v2` in `.env.example`). Without it, that one test fails with "is the legacy database loaded?".
+
+The previous cohort’s chatbot (legacy mode, on the old `AIplane` sample) has its own steps in [docs/legacy/LEGACY_SETUP.md](docs/legacy/LEGACY_SETUP.md).
 
 ## Data
 
@@ -125,7 +177,7 @@ The Port’s updated export **is not in this repo**. It contains real aircraft t
 
 ## Known issues
 
-The inherited chatbot has several known accuracy issues, which this term’s work addresses. They are listed in [docs/DEVELOPER_GUIDE.md §6](docs/DEVELOPER_GUIDE.md#6-known-issues).
+The current system’s known limitations and next steps are in [HANDOFF.md](HANDOFF.md). The inherited (legacy) chatbot’s accuracy issues, which this term’s work addresses, are listed in [docs/DEVELOPER_GUIDE.md §6](docs/DEVELOPER_GUIDE.md#6-known-issues).
 
 ---
 
