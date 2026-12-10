@@ -2,11 +2,11 @@
 SeaTac AI backend (FastAPI), v8.0.
 
 Query modes (QUERY_MODE):
-- templates: the AI only picks which of the Port's 10 questions was asked (intent.py) and a tested query
+- templates (the default): the AI only picks which of the Port's 10 questions was asked (intent.py) and a tested query
   answers it (templates.py), logged in as the read-only user seatac_reader. Anything else falls back to views mode.
 - views: the AI writes SQL on the seatac views, checked before it runs (views_mode.py), as seatac_reader.
 - legacy: the previous cohort's chatbot, kept unchanged as the "before" baseline: the AI writes SQL on DB_NAME
-  and it runs as DB_USER.
+  and it runs as DB_USER. Used only when QUERY_MODE=legacy is set; it prints a warning at startup.
 
 AI provider (LLM_PROVIDER): gemini or claude. The client is kept in the variable claude_client for both.
 """
@@ -56,15 +56,19 @@ LLM_PROVIDER = os.getenv('LLM_PROVIDER', 'claude').strip().lower()
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
 GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-3.6-flash')
 
-# Query mode: "legacy" (default) = the old tables in DB_NAME, exactly as before.
-# "views" = the seatac metric views, through the read-only user seatac_reader (see views_mode.py).
-# "templates" = stage 2: the AI only picks which of the 10 questions is asked (intent.py) and a tested query
-# runs (templates.py). It uses the same read-only user and falls back to views mode for anything else.
-QUERY_MODE = os.getenv('QUERY_MODE', 'legacy').strip().lower()
+# Query mode: "templates" (default) = stage 2: the AI only picks which of the 10 questions is asked (intent.py) and
+# a tested query runs (templates.py), as the read-only user seatac_reader; anything else falls back to views mode.
+# "views" = the seatac metric views, through the same read-only user (see views_mode.py).
+# "legacy" = the old tables in DB_NAME as DB_USER, exactly as before. Only when set on purpose (warning at startup).
+QUERY_MODE = (os.getenv('QUERY_MODE') or 'templates').strip().lower()
 if QUERY_MODE not in ('legacy', 'views', 'templates'):
     raise ValueError(f"QUERY_MODE must be 'legacy', 'views' or 'templates', not '{QUERY_MODE}'")
 TEMPLATES_MODE = QUERY_MODE == 'templates'
 VIEWS_MODE = QUERY_MODE in ('views', 'templates')  # templates mode reuses the views setup for its fallback
+LEGACY_MODE_WARNING = ("⚠️  WARNING: QUERY_MODE=legacy runs the previous cohort's chatbot. The AI writes SQL that runs on "
+                       "DB_NAME as DB_USER, with all of that account's database rights, not as the read-only user. "
+                       "Use it only to compare with the old system; unset QUERY_MODE for the current system "
+                       "(templates mode).")
 if VIEWS_MODE:
     import views_mode
 if TEMPLATES_MODE:
@@ -1851,8 +1855,8 @@ async def startup_event():
         print(f"\n🔎 Query mode: views (seatac views, read-only user {db_manager.db_config['user']}; "
               f"SQL checked before running; answers written in code)")
     else:
-        print("\n🕰️  Query mode: legacy (the previous cohort's chatbot: the AI writes SQL on DB_NAME as DB_USER). "
-              "For the current system, start with QUERY_MODE=templates")
+        print(f"\n🕰️  Query mode: legacy (DB_NAME={db_manager.db_config['database']}, DB_USER={db_manager.db_config['user']})")
+        print(LEGACY_MODE_WARNING)
     print(f"\n🗄️  Database: {db_manager.db_config['database']}@{db_manager.db_config['host']}")
     if db_manager.test_connection():
         print(f"   Status: Connected ✅")

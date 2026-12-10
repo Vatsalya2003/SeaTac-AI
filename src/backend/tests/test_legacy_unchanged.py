@@ -1,5 +1,5 @@
 """
-Legacy mode (QUERY_MODE unset) must behave exactly as before views mode was added.
+Legacy mode (QUERY_MODE=legacy; it was the default before 2026-12) must behave exactly as before views mode was added.
 
 legacy_snapshot.py records greeting detection, hour-filter injection, SQL fixes, the schema prompt, the
 database settings, the SQL generator's prompts (fake AI client), prebuilt SQL, full process_query runs against
