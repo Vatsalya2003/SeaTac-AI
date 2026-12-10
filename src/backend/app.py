@@ -1750,9 +1750,9 @@ async def startup_event():
     print("   ✓ Output format classification")
     print("   ✓ Zero bad queries reach MySQL")
     
-    print("\n🚀 Server starting on http://0.0.0.0:8000")
+    print("\n🚀 Server starting on http://127.0.0.1:8000")
     print("=" * 80 + "\n")
 
 
 if __name__ == '__main__':
-    uvicorn.run("app:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=True)  # this machine only
