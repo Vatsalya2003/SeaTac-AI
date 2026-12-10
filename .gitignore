@@ -2,6 +2,9 @@
 .env
 *.env
 .env.local
+src/frontend/.env
+src/frontend/.env.development
+src/frontend/.env.production
 
 # Python
 venv/
