@@ -515,8 +515,7 @@ class ModalSQLGenerator:
     def __init__(self, endpoint: Optional[str] = None, enabled: bool = False):
         self.endpoint = None
         self.enabled = False
-        print("ℹ️  Modal disabled (using Direct Claude for speed)")
-    
+
     async def generate_sql(self, query: str) -> Optional[str]:
         return None
 
@@ -2122,54 +2121,30 @@ async def startup_event():
     if VIEWS_MODE:
         db_manager.check_reader_login()  # stops the server with a clear error; never falls back to DB_USER
     print("\n" + "=" * 80)
-    print("✈️  SeaTac Operations Intelligence - GEMINI + SEATAC VIEWS v8.0")
+    print("✈️  SeaTac AI backend v8.0.0")
     print("=" * 80)
-    
-    print(f"⚡ PRESENTATION SPEED MODE: Modal disabled, using {LLM_PROVIDER.title()}")
-    print(f"   Modal code preserved in comments (search for 'MODAL CODE')")
-    print()
-    
+
     if claude_client:
         print(f"🤖 LLM provider: {LLM_PROVIDER} ✅")
         print(f"   Model: {ACTIVE_MODEL}")
-        print(f"   Role: Direct SQL Generator + Insights")
-        print(f"   Speed: ~2-3 seconds faster than Modal pipeline")
     else:
         print(f"🤖 LLM provider '{LLM_PROVIDER}': NOT CONFIGURED (missing API key) ❌")
-    
+        print("   /api/health reports \"degraded\" until a key is set in src/backend/.env")
+
     if TEMPLATES_MODE:
         print(f"\n🧩 Query mode: templates (AI picks one of the 10 questions, a tested query runs as "
               f"{db_manager.db_config['user']}; anything else falls back to views mode)")
     elif VIEWS_MODE:
         print(f"\n🔎 Query mode: views (seatac views, read-only user {db_manager.db_config['user']}; "
               f"SQL checked before running; answers written in code)")
+    else:
+        print("\n🕰️  Query mode: legacy (the previous cohort's chatbot: the AI writes SQL on DB_NAME as DB_USER). "
+              "For the current system, start with QUERY_MODE=templates")
     print(f"\n🗄️  Database: {db_manager.db_config['database']}@{db_manager.db_config['host']}")
     if db_manager.test_connection():
         print(f"   Status: Connected ✅")
     else:
         print(f"   Status: Disconnected ❌")
-    
-    print(f"\n⚡ OPTIMIZED SQL Pipeline ({LLM_PROVIDER.title()}):")
-    print(f"   1️⃣  {LLM_PROVIDER.title()} generates SQL directly")
-    print("   2️⃣  Auto-correct event types")
-    print("   3️⃣  Execute SQL")
-    print("   4️⃣  Code builds the answer with definitions and sample sizes")
-    
-    print("\n✨ Speed Improvements v8.0:")
-    print("   ✓ Eliminated Modal roundtrip (~2-3 sec saved)")
-    print(f"   ✓ Single {LLM_PROVIDER.title()} API call for SQL generation")
-    print("   ✓ SQL restricted to approved seatac views")
-    print("   ✓ Auto-correction of event types")
-    print("   ✓ Schema-aware generation")
-    print("   ✓ Perfect for live presentations")
-    
-    print("\n🔄 To re-enable Modal:")
-    print("   1. Search for 'MODAL CODE - COMMENTED OUT'")
-    print("   2. Uncomment the ModalSQLGenerator class")
-    print("   3. Set USE_MODAL = True")
-    print("   4. Update initialization to use modal_generator")
-    
-    print("\n🚀 Server starting on http://0.0.0.0:8000")
     print("=" * 80 + "\n")
 
 
