@@ -1,21 +1,14 @@
 """
-SeaTac Operations Intelligence - DIRECT CLAUDE Edition v8.0
-FastAPI Implementation with Direct Claude API (Modal Code Commented Out)
+SeaTac AI backend (FastAPI), v8.0.
 
-OPTIMIZED FOR SPEED (PRESENTATION MODE):
-- ✅ Direct Claude SQL generation (FAST)
-- ✅ Modal/Code Llama code COMMENTED OUT (easy to re-enable)
-- ✅ Single API call instead of Modal → Claude validation
-- ✅ Superior SQL generation quality
-- ✅ Auto-correction of event type mistakes
-- ✅ ~2-3 seconds faster per query
+Query modes (QUERY_MODE):
+- templates: the AI only picks which of the Port's 10 questions was asked (intent.py) and a tested query
+  answers it (templates.py), logged in as the read-only user seatac_reader. Anything else falls back to views mode.
+- views: the AI writes SQL on the seatac views, checked before it runs (views_mode.py), as seatac_reader.
+- legacy: the previous cohort's chatbot, kept unchanged as the "before" baseline: the AI writes SQL on DB_NAME
+  and it runs as DB_USER.
 
-Pipeline: Claude Direct → Auto-Correct → Execute → Insights
-
-TO RE-ENABLE MODAL:
-1. Uncomment the Modal sections (search for "# MODAL CODE - COMMENTED OUT")
-2. Set USE_MODAL = True
-3. Provide MODAL_ENDPOINT in .env
+AI provider (LLM_PROVIDER): gemini or claude. The client is kept in the variable claude_client for both.
 """
 
 from fastapi import FastAPI, HTTPException, Request
@@ -77,16 +70,6 @@ if VIEWS_MODE:
 if TEMPLATES_MODE:
     import templates
     import intent
-
-# ============================================================================
-# MODAL DISABLED FOR SPEED - SET TO True TO RE-ENABLE
-# ============================================================================
-USE_MODAL = False  # Toggle this to True to use Modal instead of direct Claude
-
-# MODAL CODE - COMMENTED OUT FOR PRESENTATION SPEED
-# Uncomment this section to re-enable Modal/Code Llama
-# MODAL_ENDPOINT = os.getenv('MODAL_ENDPOINT')
-# USE_MODAL_MODEL = os.getenv('USE_MODAL_MODEL', 'true').lower() == 'true'
 
 # Custom JSON encoder
 class DecimalEncoder(json.JSONEncoder):
@@ -348,170 +331,12 @@ SQL Query:"""
 
 
 # ============================================================================
-# MODAL CODE - COMMENTED OUT FOR PRESENTATION SPEED
-# ============================================================================
-# Uncomment this entire section to re-enable Modal/Code Llama
-"""
-class ModalSQLGenerator:
-    \"\"\"Generate SQL using fine-tuned Code Llama on Modal\"\"\"
-    
-    def __init__(self, endpoint: Optional[str], enabled: bool):
-        self.endpoint = endpoint
-        self.enabled = enabled and bool(endpoint)
-        self.timeout = 180
-        
-        if self.enabled:
-            print(f"✅ Modal Code Llama ENABLED")
-            print(f"   Endpoint: {self.endpoint}")
-        else:
-            print("ℹ️  Modal Code Llama disabled")
-    
-    def _clean_sql(self, sql_text: str) -> str:
-        \"\"\"Clean SQL from Modal output\"\"\"
-        if not sql_text:
-            return sql_text
-        
-        print("\\n" + "=" * 80)
-        print("🧹 CLEANING SQL")
-        print("=" * 80)
-        print("RAW INPUT:")
-        print(sql_text[:500] + "..." if len(sql_text) > 500 else sql_text)
-        print("=" * 80)
-        
-        sql_text = re.sub(r'```sql\\s*', '', sql_text, flags=re.IGNORECASE)
-        sql_text = re.sub(r'```\\s*', '', sql_text)
-        sql_text = re.sub(r'^\\s*\\d+\\.\\s+', '', sql_text, flags=re.MULTILINE)
-        
-        lines = sql_text.split('\\n')
-        select_indices = []
-        
-        for i, line in enumerate(lines):
-            if line.strip().upper().startswith(('SELECT', 'WITH')):
-                select_indices.append(i)
-        
-        if not select_indices:
-            print("⚠️  No SELECT found")
-            return ""
-        
-        if len(select_indices) > 1:
-            print(f"⚠️  Found {len(select_indices)} SELECT statements - keeping first")
-        
-        sql_start_idx = select_indices[0]
-        sql_lines = lines[sql_start_idx:]
-        sql_end_idx = len(sql_lines)
-        
-        for i, line in enumerate(sql_lines):
-            stripped_upper = line.strip().upper()
-            stripped_lower = line.strip().lower()
-            
-            if i > 0 and stripped_upper.startswith(('SELECT', 'WITH')):
-                print(f"⚠️  Stopping at second SELECT")
-                sql_end_idx = i
-                break
-            
-            if any(m in stripped_lower for m in ['note:', 'explanation:', 'this query', 'the above']):
-                sql_end_idx = i
-                break
-            
-            if re.match(r'^\\s*\\d+\\.\\s+[A-Z]', line):
-                sql_end_idx = i
-                break
-        
-        sql_lines = sql_lines[:sql_end_idx]
-        sql_text = '\\n'.join(sql_lines)
-        
-        # Fix column spacing issues
-        common_fixes = [
-            (r'\\baircraft\\s+type\\b', 'f.aircraft_type'),
-            (r'\\bevent\\s+type\\b', 'event_type'),
-            (r'\\bevent\\s+time\\b', 'event_time'),
-            (r'\\bcall\\s+sign\\b', 'call_sign'),
-        ]
-        
-        for pattern, replacement in common_fixes:
-            sql_text = re.sub(pattern, replacement, sql_text, flags=re.IGNORECASE)
-        
-        sql_text = sql_text.strip()
-        
-        if sql_text.endswith(';'):
-            sql_text = sql_text[:-1].strip()
-        
-        if 'LIMIT' not in sql_text.upper():
-            sql_text += ' LIMIT 100'
-        
-        if sql_text.upper().count('SELECT') > 1:
-            first_select_end = sql_text.upper().find('SELECT', 1)
-            if first_select_end > 0:
-                sql_text = sql_text[:first_select_end].strip()
-        
-        print("✅ CLEANED OUTPUT:")
-        print(sql_text[:300] + "..." if len(sql_text) > 300 else sql_text)
-        print("=" * 80 + "\\n")
-        
-        return sql_text
-    
-    async def generate_sql(self, query: str) -> Optional[str]:
-        \"\"\"Generate SQL using Modal endpoint\"\"\"
-        if not self.enabled:
-            return None
-        
-        try:
-            print(f"🦙 [Modal] Calling fine-tuned Code Llama...")
-            
-            response = requests.post(
-                self.endpoint,
-                json={"query": query},
-                timeout=self.timeout,
-                headers={"Content-Type": "application/json"}
-            )
-            
-            if response.status_code != 200:
-                print(f"❌ [Modal] HTTP {response.status_code}")
-                return None
-            
-            result = response.json()
-            
-            if result.get('error'):
-                print(f"❌ [Modal] Error: {result['error']}")
-                return None
-            
-            raw_sql = result.get('sql', '').strip()
-            
-            if not raw_sql:
-                print("❌ [Modal] Empty SQL returned")
-                return None
-            
-            print("\\n" + "=" * 80)
-            print("🦙 RAW MODAL OUTPUT")
-            print("=" * 80)
-            print(raw_sql[:500] + "..." if len(raw_sql) > 500 else raw_sql)
-            print("=" * 80)
-            
-            sql = self._clean_sql(raw_sql)
-            
-            if not sql or 'SELECT' not in sql.upper():
-                print(f"❌ [Modal] Invalid SQL after cleaning")
-                return None
-            
-            print(f"✅ [Modal] Cleaned SQL ready for validation")
-            return sql
-            
-        except requests.Timeout:
-            print(f"⏱️  [Modal] Timeout after {self.timeout}s")
-            return None
-        except Exception as e:
-            print(f"❌ [Modal] Exception: {e}")
-            return None
-"""
-# END MODAL CODE
-
-
-# ============================================================================
-# MODAL SQL GENERATOR - MINIMAL STUB FOR COMPATIBILITY
+# MODAL SQL GENERATOR - STUB
 # ============================================================================
 
 class ModalSQLGenerator:
-    """Stub class for compatibility - Modal code is commented out above"""
+    """Always returns None. The previous cohort's Modal / Code Llama generator was removed (2026-12);
+    this stub keeps the legacy pipeline's code path unchanged."""
     def __init__(self, endpoint: Optional[str] = None, enabled: bool = False):
         self.endpoint = None
         self.enabled = False
@@ -1556,12 +1381,8 @@ class SeaTacAgent:
     
     async def generate_sql(self, query: str) -> Dict[str, Any]:
         """
-        FAST PIPELINE WITH DIRECT CLAUDE:
-        1. Claude generates SQL directly (FAST - no Modal)
-        2. Auto-fix event types
-        3. Return SQL
-        
-        Modal validation steps are SKIPPED for presentation speed
+        Legacy pipeline: the generator writes SQL, event types are auto-fixed, and pre-built SQL is the
+        fallback. Views and templates modes use _generate_views_sql instead.
         """
         
         print("\n" + "=" * 80)
@@ -1598,113 +1419,6 @@ class SeaTacAgent:
             'sql': prebuilt,
             'source': 'prebuilt'
         }
-    
-    # ============================================================================
-    # ORIGINAL MODAL VALIDATION PIPELINE - COMMENTED OUT FOR SPEED
-    # ============================================================================
-    """
-    async def generate_sql_with_modal(self, query: str) -> Dict[str, Any]:
-        \"\"\"
-        ORIGINAL SMART PIPELINE WITH CLAUDE VALIDATION:
-        1. Modal generates SQL
-        2. Auto-fix event types
-        3. Claude validates/corrects
-        4. Return best SQL
-        
-        This method is preserved but not used in fast mode
-        \"\"\"
-        
-        print("\\n" + "=" * 80)
-        print("🧠 SMART SQL PIPELINE (CLAUDE VALIDATOR)")
-        print("=" * 80)
-        print(f"Query: {query}")
-        print("=" * 80)
-        
-        # STAGE 1: Modal
-        if self.modal_gen.enabled:
-            print("\\n📍 STAGE 1: Modal generates SQL...")
-            modal_sql = await self.modal_gen.generate_sql(query)
-            
-            if modal_sql:
-                # STAGE 2: Auto-fix event types
-                modal_sql = fix_common_sql_errors(modal_sql)
-                
-                # STAGE 3: Claude validates/corrects
-                print("\\n📍 STAGE 3: Claude validates...")
-                
-                validation = await self.claude_validator.validate_and_correct(
-                    modal_sql, 
-                    query, 
-                    source='modal'
-                )
-                
-                if validation['valid']:
-                    if validation['corrected']:
-                        print("\\n🎯 Using CLAUDE-CORRECTED SQL (Modal → Claude fix)")
-                        return {
-                            'success': True,
-                            'sql': validation['sql'],
-                            'source': 'modal-claude-corrected'
-                        }
-                    else:
-                        print("\\n🎯 Using CLAUDE-VALIDATED Modal SQL (Claude approved)")
-                        return {
-                            'success': True,
-                            'sql': validation['sql'],
-                            'source': 'modal-claude-validated'
-                        }
-                else:
-                    print("\\n❌ Claude couldn't validate, generating fresh...")
-        
-        # STAGE 4: Claude fresh generation
-        if claude_client:
-            try:
-                print("\\n📍 STAGE 4: Claude generates fresh SQL...")
-                
-                sql_prompt = f\"\"\"{DETAILED_SCHEMA}
-
-Generate a MySQL query for: "{query}"
-
-CRITICAL: Use EXACT event_type values:
-- 'Actual_Take_Off' (not 'takeoff')
-- 'Actual_Landing' (not 'landing')  
-- 'Actual_Off_Block' (not 'offblock')
-- 'Actual_In_Block' (not 'inblock')
-
-Return ONLY the SQL query, no explanations or markdown.
-\"\"\"
-                
-                message = claude_client.messages.create(
-                    model=CLAUDE_MODEL,
-                    max_tokens=1500,
-                    temperature=0.05,
-                    messages=[{"role": "user", "content": sql_prompt}]
-                )
-                
-                sql = message.content[0].text.strip()
-                sql = self._clean_sql(sql)
-                sql = fix_common_sql_errors(sql)
-                
-                if sql and 'SELECT' in sql.upper():
-                    print(f"✅ Claude fresh SQL")
-                    return {
-                        'success': True,
-                        'sql': sql,
-                        'source': 'claude'
-                    }
-                
-            except Exception as e:
-                print(f"❌ Claude error: {e}")
-        
-        # STAGE 5: Pre-built
-        print("\\n📍 STAGE 5: Pre-built SQL")
-        prebuilt = self._get_prebuilt_sql(query)
-        return {
-            'success': True,
-            'sql': prebuilt,
-            'source': 'prebuilt'
-        }
-    """
     
     def _clean_sql(self, sql_text: str) -> str:
         """Clean SQL"""
@@ -2004,18 +1718,17 @@ Provide brief, data-driven insights:
 # INITIALIZE
 # ============================================================================
 
-# FAST MODE: Direct Claude SQL generation (no Modal)
+# Direct SQL generation by the AI (Claude or Gemini)
 direct_claude_generator = DirectClaudeSQLGenerator(claude_client) if claude_client else None
 
-# Modal disabled for presentation speed
-modal_generator = ModalSQLGenerator(None, False)  # Stub only
+modal_generator = ModalSQLGenerator(None, False)  # stub: always None
 
 # Keep validators and other components
 claude_validator = ClaudeSQLValidator(claude_client) if claude_client else None  
 greeting_handler = GreetingHandler(claude_client) if claude_client else None
 db_manager = DatabaseManager()
 
-# Agent uses direct Claude generator for speed
+# The agent uses the direct generator (Claude or Gemini, per LLM_PROVIDER)
 agent_system = SeaTacAgent(direct_claude_generator, claude_validator, db_manager) if claude_client else None
 if TEMPLATES_MODE and agent_system is None:  # tested answers work without an AI key (keyword match)
     agent_system = SeaTacAgent(None, None, db_manager)
@@ -2106,7 +1819,7 @@ async def health_check():
     return HealthResponse(
         status="healthy" if llm_configured and database_online else "degraded",
         model=ACTIVE_MODEL,
-        modal_enabled=False,  # Disabled for speed
+        modal_enabled=False,  # Modal was removed
         modal_endpoint=None,
         claude_enabled=llm_configured,
         database_status="online" if database_online else "offline",
