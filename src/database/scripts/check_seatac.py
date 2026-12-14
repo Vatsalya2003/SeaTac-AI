@@ -37,6 +37,34 @@ def table(title, header, data):
         print("  | " + " | ".join("NULL" if v is None else str(v) for v in r) + " |")
 
 
+def compare_old(cur, old):
+    """Section 6: Team 6's old sample database vs the new seatac data (counts only)."""
+    old_legs = rows(cur, f"SELECT operation, COUNT(*) FROM {old}.flight GROUP BY operation ORDER BY operation")
+    print("   legs:", "old", dict(old_legs), "| new", dict(rows(cur, "SELECT operation, COUNT(*) FROM flights GROUP BY operation")))
+    oc, nc, both = rows(cur, f"""SELECT (SELECT COUNT(DISTINCT call_sign) FROM {old}.flight),
+                                        (SELECT COUNT(DISTINCT call_sign) FROM flights),
+                                        (SELECT COUNT(DISTINCT o.call_sign) FROM {old}.flight o JOIN flights n ON n.call_sign = o.call_sign)""")[0]
+    print(f"   distinct call signs: old {oc}, new {nc}, in both {both}")
+    og, ng, gboth = rows(cur, f"""SELECT (SELECT COUNT(DISTINCT location) FROM {old}.flight_event WHERE location LIKE 'Gate%'),
+                                         (SELECT COUNT(DISTINCT gate) FROM flights WHERE gate IS NOT NULL),
+                                         (SELECT COUNT(DISTINCT n.gate) FROM flights n
+                                            JOIN {old}.flight_event e ON e.location = n.gate)""")[0]
+    print(f"   distinct gates: old {og} (from flight_event.location), new {ng} (flights.gate), in both {gboth}")
+    matched, total_old = rows(cur, f"""
+        SELECT SUM(EXISTS (
+                 SELECT 1 FROM {old}.flight_event e
+                 JOIN flights n ON n.call_sign = e.call_sign
+                  AND n.operation = CASE e.operation WHEN 'ARRIVAL' THEN 'Arrival' ELSE 'Departure' END
+                 WHERE e.call_sign = o.call_sign AND e.operation = o.operation
+                   AND e.event_type = CASE o.operation WHEN 'ARRIVAL' THEN 'Actual_Landing' ELSE 'Actual_Take_Off' END
+                   AND ABS(TIMESTAMPDIFF(SECOND, e.event_time,
+                           CASE o.operation WHEN 'ARRIVAL' THEN n.wheels_down ELSE n.wheels_up END)) <= 120)),
+               COUNT(*)
+        FROM {old}.flight o""")[0]
+    print(f"   old legs matching a new row (call sign + operation + SEA touchdown/take-off within 2 min): "
+          f"{int(matched)} of {total_old}")
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--database", default="seatac")
@@ -107,30 +135,11 @@ def main():
               f"exact {int(exact or 0)}, within 60 s {int(within60 or 0)}")
 
     print(f"\n6. Old ({args.old_database}) vs new ({args.database})")
-    old_legs = rows(cur, f"SELECT operation, COUNT(*) FROM {old}.flight GROUP BY operation ORDER BY operation")
-    print("   legs:", "old", dict(old_legs), "| new", dict(rows(cur, "SELECT operation, COUNT(*) FROM flights GROUP BY operation")))
-    oc, nc, both = rows(cur, f"""SELECT (SELECT COUNT(DISTINCT call_sign) FROM {old}.flight),
-                                        (SELECT COUNT(DISTINCT call_sign) FROM flights),
-                                        (SELECT COUNT(DISTINCT o.call_sign) FROM {old}.flight o JOIN flights n ON n.call_sign = o.call_sign)""")[0]
-    print(f"   distinct call signs: old {oc}, new {nc}, in both {both}")
-    og, ng, gboth = rows(cur, f"""SELECT (SELECT COUNT(DISTINCT location) FROM {old}.flight_event WHERE location LIKE 'Gate%'),
-                                         (SELECT COUNT(DISTINCT gate) FROM flights WHERE gate IS NOT NULL),
-                                         (SELECT COUNT(DISTINCT n.gate) FROM flights n
-                                            JOIN {old}.flight_event e ON e.location = n.gate)""")[0]
-    print(f"   distinct gates: old {og} (from flight_event.location), new {ng} (flights.gate), in both {gboth}")
-    matched, total_old = rows(cur, f"""
-        SELECT SUM(EXISTS (
-                 SELECT 1 FROM {old}.flight_event e
-                 JOIN flights n ON n.call_sign = e.call_sign
-                  AND n.operation = CASE e.operation WHEN 'ARRIVAL' THEN 'Arrival' ELSE 'Departure' END
-                 WHERE e.call_sign = o.call_sign AND e.operation = o.operation
-                   AND e.event_type = CASE o.operation WHEN 'ARRIVAL' THEN 'Actual_Landing' ELSE 'Actual_Take_Off' END
-                   AND ABS(TIMESTAMPDIFF(SECOND, e.event_time,
-                           CASE o.operation WHEN 'ARRIVAL' THEN n.wheels_down ELSE n.wheels_up END)) <= 120)),
-               COUNT(*)
-        FROM {old}.flight o""")[0]
-    print(f"   old legs matching a new row (call sign + operation + SEA touchdown/take-off within 2 min): "
-          f"{int(matched)} of {total_old}")
+    # Team 6's AIplane dump was removed from the repo (2026-12), so a fresh setup has no old database: skip.
+    if not rows(cur, "SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = %s", (args.old_database,)):
+        print(f"   skipped: database {args.old_database} not found (only needed to compare with Team 6's old sample)")
+    else:
+        compare_old(cur, old)
 
     print("\n7. metric_rules.yaml")
     rules = yaml.safe_load((DATABASE_DIR / "metric_rules.yaml").read_text(encoding="utf-8"))
