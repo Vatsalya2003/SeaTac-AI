@@ -1,7 +1,7 @@
 # Stage 2 (templates mode): what changed, why, and what's next
 
 > Branch `stage2-templates` (from `backend-views`). Built and tested 2026-11-13/14 on Windows 10.
-> How to run it: [SETUP_GUIDE.md, Step 8](SETUP_GUIDE.md#step-8-templates-mode-stage-2-tested-answers-for-the-ports-10-questions). How the code works: [DEVELOPER_GUIDE.md §3](DEVELOPER_GUIDE.md#the-templates-mode-path-query_modetemplates-stage-2).
+> How to run it: [SETUP_GUIDE.md, Step 8](SETUP_GUIDE.md#step-5-start-the-backend). How the code works: [DEVELOPER_GUIDE.md §3](DEVELOPER_GUIDE.md#the-templates-mode-path-query_modetemplates-stage-2).
 
 ## 1. In one minute
 

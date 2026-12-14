@@ -189,7 +189,7 @@ This is only relevant if the team decides to revive it:
 
 ### 2.7 The Port's new data: the `seatac` database
 
-The Port's updated export (`August_8_and_9_2025_Anonymized.xlsx`, 1,061 legs) is **private and not in the repo**. Get it from the team privately (see [SETUP_GUIDE.md](SETUP_GUIDE.md#step-6-optional-load-the-ports-new-data-seatac)).
+The Port's updated export (`August_8_and_9_2025_Anonymized.xlsx`, 1,061 legs) is **private and not in the repo**. Get it from the team privately (see [SETUP_GUIDE.md](SETUP_GUIDE.md#step-4-load-the-ports-data-seatac-and-create-the-read-only-login)).
 
 ```bash
 cd src/database

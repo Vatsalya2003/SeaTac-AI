@@ -39,5 +39,5 @@ cd src/frontend && npm install && npm run dev      # open http://localhost:3000
 
 **Related:**
 - The legacy chatbot's known accuracy issues: [DEVELOPER_GUIDE.md §6](../DEVELOPER_GUIDE.md#6-known-issues)
-- The baseline test (the old chatbot on the Port's new data): [SETUP_GUIDE.md, Step 7](../SETUP_GUIDE.md#step-7-baseline-testing-old-chatbot-on-the-new-data)
+- The baseline test (the old chatbot on the Port's new data): [SETUP_GUIDE.md, Step 9](../SETUP_GUIDE.md#step-9-optional-legacy-mode-and-the-baseline-test)
 - The old database's tables: [DB_SCHEMA_TEAM6.md](DB_SCHEMA_TEAM6.md)

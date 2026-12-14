@@ -1,27 +1,28 @@
 # Setup Guide — run SeaTac AI on your laptop
 
-> **Repo layout:** this copy lives in `docs/`. Code is under `src/` (`src/backend`, `src/frontend`, `src/database`, `src/electron`). Files from the team's *OLD Data* folder are not in this repo.
+> **Repo layout:** this copy lives in `docs/`. Code is under `src/` (`src/backend`, `src/frontend`, `src/database`).
 
-> A step-by-step guide to get the app running locally. It takes about 15 minutes.
-> Background: [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) · How the code works: [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) · Database: [DB_SCHEMA.md](DB_SCHEMA.md)
+> A step-by-step guide to run the current system locally: the chatbot in **templates mode** on the `seatac` database. It takes about 20 minutes. The short version is the [README Quick start](../README.md#quick-start).
+> Background: [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) · How the code works: [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) · Database: [DB_GUIDE.md](DB_GUIDE.md) · Known limitations: [HANDOFF.md](../HANDOFF.md)
 >
-> **Tested on 2026-10-01** on macOS (Apple Silicon) with MySQL 8.4.8, Python 3.12 and Node 22. The installs, the backend start and the frontend start all worked. **Baseline steps (Step 7) checked on 2026-10-20**: `build_aiplane_v2.py` output (1,061 flights, 11,975 events), the backend with Gemini (`gemini-2.5-flash`) connected to `AIplane_v2` (`/api/health` online), and the frontend loading. **Google shut down `gemini-2.5-flash` on 2026-10-16**; the default is now `gemini-3.6-flash`, which hasn't been re-tested here yet. Windows steps are written out but **⚠️ not tested yet**; if you're on Windows, please fix anything that's wrong. **Step 8 (templates mode) was run on Windows 10 on 2026-11-13** with MySQL 8.0.41, Python 3.12, Git Bash and `gemini-3.6-flash`: 174 backend tests passed (after the 2026-11-14 rule change), and all 10 Port questions matched the ground truth in the chatbot. **Re-checked on 2026-12-09** from a fresh clone of `main` on macOS, on an empty MySQL 8.4.8 server, with Python 3.12 and Node 22: Steps 6 and 8 worked, and the tests gave 99 passed + 1 skipped (database) and 186 passed (backend; 191 since `test_health.py` was added the same day).
+> **Last checked on 2026-12-14** on macOS (Apple Silicon) with MySQL 8.4.8, Python 3.12 and Node 22, from a fresh copy on an empty MySQL server, with the project account from Step 2. Templates mode was also run on Windows 10 on 2026-11-13 (MySQL 8.0.41, Python 3.12, Git Bash). The Windows commands below are otherwise untested; if one is wrong, please fix it here.
 
 ---
 
 ## What you'll end up with
 
 ```
-Browser  http://localhost:3000   ← React frontend   (src/frontend/, npm run dev)
+Browser  http://localhost:3000    ← React frontend   (src/frontend, npm run dev)
             │
             ▼
-API      http://localhost:8000   ← Python backend   (src/backend/app_optimized.py)
-            │            │
-            ▼            ▼
-MySQL "AIplane"      Claude or Gemini API (needs a key)
+API      http://127.0.0.1:8000    ← Python backend   (src/backend/app_optimized.py, templates mode)
+            │                │
+            ▼                ▼
+MySQL "seatac" views      Gemini API (picks which of the 10 questions was asked)
+(read-only login seatac_reader)
 ```
 
-**You need all three pieces** (MySQL, the backend and an AI key, either Claude or Gemini) for questions to work. With only the frontend running, you can log in, but every question will fail.
+Both servers listen on this computer only (`127.0.0.1` / `localhost`), not on the network.
 
 ---
 
@@ -33,9 +34,10 @@ MySQL "AIplane"      Claude or Gemini API (needs a key)
 | **MySQL Server** | **8.0 or newer** (not MariaDB) | https://dev.mysql.com/downloads/mysql/ (installer) or `brew install mysql` | MySQL Installer from the same page. Choose "Server only" and remember the root password |
 | **Python** | **3.11 or 3.12** | `brew install python@3.12` | https://python.org, and tick "Add to PATH" |
 | **Node.js** | 18 or newer (22 tested) | `brew install node` | https://nodejs.org (LTS) |
-| **AI API key** | — | **Gemini (free):** create your own key at https://aistudio.google.com (Get API key). **Claude (optional, paid):** https://console.anthropic.com, or ask the team lead for the team key | same |
+| **Gemini API key** | — | Free: create one at https://aistudio.google.com (Get API key). Claude also works (paid, https://console.anthropic.com) | same |
+| **The Port's export** | `August_8_and_9_2025_Anonymized.xlsx` | From the Port of Seattle (Aviation Operations). It is private and **not in this repo** | same |
 
-> ⚠️ **Avoid Python 3.13 or 3.14.** The backend pins older packages (e.g. `fastapi 0.109.0`) that may not install on the newest Python. Check with `python3 --version`. If it's too new, use `python3.12` explicitly in Step 3.
+> ⚠️ **Avoid Python 3.13 or 3.14.** The backend pins older packages (e.g. `fastapi 0.109.0`) that may not install on the newest Python. Check with `python3 --version`, and use `python3.12` explicitly below.
 
 ---
 
@@ -46,11 +48,11 @@ git clone https://github.com/Vatsalya2003/SeaTac-AI.git
 cd SeaTac-AI
 ```
 
-Everything below uses the `main` branch, which `git clone` checks out.
+Everything below uses the `main` branch, which `git clone` checks out. Start each block from the `SeaTac-AI` folder.
 
 ---
 
-## Step 2: Start MySQL and load the data
+## Step 2: Start MySQL and create the project account
 
 **2a. Start the MySQL server:**
 
@@ -62,242 +64,123 @@ Everything below uses the `main` branch, which `git clone` checks out.
 
 Check that it's running: `mysqladmin -u root -p ping` should print `mysqld is alive`.
 
-**2b. Load the database.** Run this from the `SeaTac-AI` folder; it works on macOS and Windows:
+**2b. Create a MySQL account for the project** (one time). The setup scripts and tests use it; don't use root for them. Log in as root once (`mysql -u root -p`) and run, with your own password:
 
-```bash
-mysql -u root -p -e "source src/database/data/AIplane.sql"
+```sql
+CREATE USER 'seatac_admin'@'localhost' IDENTIFIED BY 'choose-a-strong-password';
+GRANT ALL PRIVILEGES ON `seatac`.* TO 'seatac_admin'@'localhost' WITH GRANT OPTION;
+GRANT ALL PRIVILEGES ON `AIplane_v2`.* TO 'seatac_admin'@'localhost';
+GRANT CREATE USER ON *.* TO 'seatac_admin'@'localhost';
 ```
 
-**2c. Check the data loaded.** You should see **16, 725, 7995**:
-
-```bash
-mysql -u root -p -e "USE AIplane; SELECT COUNT(*) FROM aircraft_type; SELECT COUNT(*) FROM flight; SELECT COUNT(*) FROM flight_event;"
-```
-
-> 💡 *Optional but recommended:* make a read-only user so the app can't change data. The app runs whatever SQL the AI writes. The SQL for this is in [DEVELOPER_GUIDE.md §2.2](DEVELOPER_GUIDE.md#22-database).
+What each line allows: build and rebuild the `seatac` database and grant read access on its views; build `AIplane_v2` (only for legacy mode and its test); create the read-only login `seatac_reader`. The chatbot itself never uses this account in templates mode.
 
 ---
 
-## Step 3: Set up the backend
+## Step 3: Create the settings file
 
-**macOS / Linux:**
+```bash
+cp src/backend/.env.example src/backend/.env
+```
+
+Edit `src/backend/.env` (each setting has a one-line explanation in the file):
+- **`GEMINI_API_KEY`**: your key. `LLM_PROVIDER` is already `gemini`, the default. For Claude, set `LLM_PROVIDER=claude` and `CLAUDE_API_KEY`.
+- **`DB_USER` / `DB_PASSWORD`**: the account from Step 2b (`seatac_admin` and its password).
+- **`SEATAC_READER_PASSWORD`**: pick a strong password for the chatbot's read-only login. Step 4 creates `seatac_reader` with it.
+
+> 🔒 **Never commit `.env`.** It holds your API key and passwords. `.gitignore` excludes `.env`, `venv/`, `node_modules/` and the Port data files, but run `git status` before every commit and make sure none of them is listed.
+
+---
+
+## Step 4: Load the Port's data (`seatac`) and create the read-only login
+
+**4a. Put the export somewhere private:** outside the repo, or in the repo root, where `.gitignore` blocks `*Anonymized*.xlsx`. It contains real aircraft tail numbers and transponder codes: never commit it, or a database dump made from it.
+
+**4b. Install the data-script packages** (a separate venv from the backend's):
+
+```bash
+cd src/database
+python3.12 -m venv venv
+source venv/bin/activate          # Windows PowerShell: venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+**4c. Load, check, and create the read-only login** (the scripts read `DB_*` and `SEATAC_READER_PASSWORD` from `src/backend/.env`):
+
+```bash
+cd scripts
+python load_aerobahn.py --file /path/to/August_8_and_9_2025_Anonymized.xlsx
+python check_seatac.py
+python create_reader.py
+deactivate && cd ../../..
+```
+
+- `load_aerobahn.py` drops and rebuilds the `seatac` database only. It takes under a minute and ends with `Loaded into seatac: raw_flight_details 1061, flights 1061, aircraft_types 16`.
+- `check_seatac.py` should show 1,061 legs (525 arrivals, 535 departures, 1 missed approach), `duplicate (flight_info_id, operation) pairs = 0`, every `sea_date` = 2025-08-08, and every view in `metric_rules.yaml` marked `exists`. Section 6 says `skipped` unless you have Team 6's old `AIplane` database; that's expected. It prints counts and exclusions only, never metric averages.
+- `create_reader.py` prints `seatac_reader@localhost: SELECT on 10 views in seatac, nothing else`.
+
+| Problem | Fix |
+|---|---|
+| `give --file or set SEATAC_DATA_FILE` | Pass the file path |
+| `Missing expected columns: [...]` | It's a different export version; check what changed before changing the loader |
+| `No space left on device` | Free disk space; MySQL needs room to create the database |
+| `Access denied for user 'seatac_admin'` | Check `DB_USER` / `DB_PASSWORD` in `src/backend/.env`, and the grants in Step 2b |
+
+---
+
+## Step 5: Start the backend
+
+**macOS / Linux / Git Bash:**
 
 ```bash
 cd src/backend
 python3.12 -m venv venv
-source venv/bin/activate
-pip install --upgrade pip
+source venv/bin/activate          # Git Bash on Windows: source venv/Scripts/activate
 pip install -r requirements.txt
+uvicorn app_optimized:app --host 127.0.0.1 --port 8000
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
-cd src/backend
+cd src\backend
 py -3.12 -m venv venv
 venv\Scripts\Activate.ps1
-pip install --upgrade pip
 pip install -r requirements.txt
+uvicorn app_optimized:app --host 127.0.0.1 --port 8000
 ```
 
-**Create `src/backend/.env`.** Copy the template `src/backend/.env.example` to `src/backend/.env` and fill it in, or create the file by hand. Pick **one** of these two options.
+Templates mode is the default, so `QUERY_MODE` isn't needed. The startup log should say `LLM provider: gemini ✅` and `Query mode: templates`. In templates mode the backend logs in as `seatac_reader` only, never as `DB_USER`, and stops with a clear message if that login fails.
 
-**Option A: Gemini (free; recommended for teammates and required for baseline testing)**
-
-```env
-LLM_PROVIDER=gemini
-GEMINI_API_KEY=...your own key from aistudio.google.com...
-GEMINI_MODEL=gemini-3.6-flash
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=your MySQL root password
-DB_NAME=AIplane
-```
-
-**Option B: Claude (paid)**
-
-```env
-CLAUDE_API_KEY=sk-ant-...your key...
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=your MySQL root password
-DB_NAME=AIplane
-```
-
-Without `LLM_PROVIDER`, the backend uses Claude. More settings are in [DEVELOPER_GUIDE.md §2.3](DEVELOPER_GUIDE.md#23-backend-environment-variables-full-reference).
-
-> 💳 **Claude needs API credit**, which is separate from any Claude.ai or Claude Code subscription. The key must also be created *inside a workspace* (Console → Settings → Workspaces → API Keys). Otherwise you get "credit balance is too low" or "not scoped to a workspace" errors.
-
-> 🔒 **Never commit `.env`.** It contains your API key. The repo's `.gitignore` excludes `.env`, `venv/`, `node_modules/` and the Port data files, but run `git status` before every commit and make sure none of them is listed.
-
-**Start the backend** (keep this terminal open):
-
-```bash
-uvicorn app_optimized:app --reload --port 8000
-```
-
-**Check it:** open http://localhost:8000/api/health. With Option A (Gemini) you should see:
+**Check it:** open http://localhost:8000/api/health. You should see:
 
 ```json
 {"status":"healthy","model":"gemini-3.6-flash","modal_enabled":false,"modal_endpoint":null,"claude_enabled":true,"database_status":"online","version":"8.0.0","llm_provider":"gemini","llm_status":"configured"}
 ```
 
 - **`"status": "healthy"`** means an AI key is set and MySQL is connected. **`"degraded"`** means one of them is missing: check `llm_status` and `database_status`.
-- **`"database_status": "online"`** means MySQL is connected.
-- **`"llm_status": "configured"`** means an API key is set for `llm_provider`. `"not configured"` means the key (or `LLM_PROVIDER=gemini`) is missing. `claude_enabled` says the same under its old name; it's `true` for Gemini too.
-- **`"model"`** shows the model actually in use (`gemini-3.6-flash`, or the Claude model with Option B). `/api/health` doesn't call Gemini, so it can't tell you whether the model is still available: ask one question to check.
-
-The terminal also prints `🤖 LLM provider: gemini ✅` and `Model: gemini-3.6-flash` at startup. If it prints `LLM provider 'gemini': NOT CONFIGURED (missing API key) ❌`, the key is missing (see Troubleshooting).
+- **`"llm_status": "not configured"`** means the API key for `llm_provider` is missing. The 10 questions still work when the keyword match recognises the wording; other questions can't be answered. `claude_enabled` says the same under its old name; it's `true` for Gemini too.
+- **`"model"`** is the model in use. `/api/health` doesn't call the AI, so it can't tell whether the key works or the model is still available: ask one question to check.
 
 ---
 
-## Step 4: Set up the frontend
+## Step 6: Start the frontend
 
 Open a **second terminal**:
 
 ```bash
-cd SeaTac-AI/src/frontend
+cd src/frontend
 npm install
 npm run dev
 ```
 
-Open **http://localhost:3000**. The chat opens directly: there is no login (see [HANDOFF.md](../HANDOFF.md)).
+Open **http://localhost:3000** (use `localhost`, not `127.0.0.1`). The chat opens directly: there is no login (see [HANDOFF.md](../HANDOFF.md)). The backend accepts requests only from the addresses in `ALLOWED_ORIGINS` (default `http://localhost:3000`).
 
 ---
 
-## Step 5: Try it
+## Step 7: Try it
 
-Good first questions (the most reliable ones):
-- `Compare taxi-in times by aircraft type`
-- `Show taxi-out times by hour`
-
-Each question makes **2 AI calls** (one to write the SQL, one to summarise the result). That's free with Gemini, within its limits, and paid with Claude.
-
-Some questions give wrong answers or no data because of known bugs. For everyday use, **avoid these for now:**
-- Questions starting with "Can you…", "Explain…" or "Help…" are treated as small talk and return no data.
-- Questions with numbers ("top 10…") can get a wrong hour filter.
-- Runway, taxiway and peak-hour questions are often wrong.
-
-Details are in [DEVELOPER_GUIDE.md §6](DEVELOPER_GUIDE.md#6-known-issues).
-
-> 🧪 **Baseline testing is different:** type the test spreadsheet's questions **exactly as written**, including the "Can you…" and number questions. Those failures are what we're measuring, so don't rephrase around them. See [Step 7](#step-7-baseline-testing-old-chatbot-on-the-new-data).
-
----
-
-## Step 6 (optional): Load the Port's new data (`seatac`)
-
-The Port's updated export is used for the new metric views. **The chatbot doesn't use it yet**, so skip this step if you only want to run the app.
-
-**6a. Get the file privately.** Ask the team lead for `August_8_and_9_2025_Anonymized.xlsx` (shared through the team's private drive, never GitHub, Slack channels or email to outsiders). It contains real aircraft tail numbers and transponder codes.
-- Save it **outside** the repo, or in the repo root, where `.gitignore` blocks `*Anonymized*.xlsx`.
-- Never commit it, and never commit a database dump made from it.
-
-**6b. Install the data-script packages** (a separate venv from the backend's):
-
-```bash
-cd SeaTac-AI/src/database
-python3.12 -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-```
-
-**6c. Load it** (MySQL must be running; the script uses the `DB_*` settings in `src/backend/.env`):
-
-```bash
-cd scripts
-python load_aerobahn.py --file /path/to/August_8_and_9_2025_Anonymized.xlsx
-# or: export SEATAC_DATA_FILE=/path/to/...xlsx && python load_aerobahn.py
-```
-
-It drops and rebuilds the `seatac` database every time (it never touches `AIplane`). It takes under a minute and ends with `Loaded into seatac: raw_flight_details 1061, flights 1061, aircraft_types 16`.
-
-**6d. Verify:**
-
-```bash
-python check_seatac.py
-```
-
-You should see 1,061 legs (525 arrivals, 535 departures, 1 missed approach), `duplicate (flight_info_id, operation) pairs = 0`, every `sea_date` = 2025-08-08, and every view in `metric_rules.yaml` marked `exists`. The script prints counts and exclusions only, never metric averages. The full expected output is in [DB_SCHEMA.md → check results](DB_SCHEMA.md#check-results-2026-10-21-check_seatacpy).
-
-**Baseline database:** `build_aiplane_v2.py` builds `AIplane_v2`, the new data in Team 6's old table layout, for testing the unchanged chatbot (see Step 7).
-
-| Problem | Fix |
-|---|---|
-| `give --file or set SEATAC_DATA_FILE` | Pass the file path |
-| `Missing expected columns: [...]` | It's a different export version; tell the team before changing the loader |
-| `No space left on device` | Free disk space; MySQL needs room to create the database |
-| `Access denied` | Check `DB_USER` / `DB_PASSWORD` in `src/backend/.env` |
-
----
-
-## Step 7: Baseline testing (old chatbot on the new data)
-
-We test the **unchanged** chatbot on the Port's new data to get our "before" score.
-
-1. Complete Steps 1–6 (6a and 6b are enough; you don't need `seatac`).
-2. Build the baseline database (in the `src/database` venv):
-   ```bash
-   cd SeaTac-AI/src/database/scripts
-   python build_aiplane_v2.py --file /path/to/August_8_and_9_2025_Anonymized.xlsx
-   ```
-   It should report **1,061 flights and 11,975 events**, printed as:
-   ```
-   Built `AIplane_v2` in Team 6's layout from August_8_and_9_2025_Anonymized.xlsx
-     aircraft_type 18 | flight 1061 | flight_event 11975
-   ```
-   (The next lines report 3 `UNKNOWN_###` aircraft types covering 238 flights; that's expected.)
-3. In `src/backend/.env`, set `DB_NAME=AIplane_v2`, `LLM_PROVIDER=gemini`,
-   `GEMINI_API_KEY=` (your own free key) and `GEMINI_MODEL=gemini-3.6-flash`.
-   Everyone must use the same model so results are comparable. (Baseline runs before 2026-10-16 used `gemini-2.5-flash`, which Google has shut down; note the model in your results.)
-4. Start the backend and save its output (it shows the SQL for each question):
-   ```bash
-   cd SeaTac-AI/src/backend && source venv/bin/activate
-   mkdir -p logs && PYTHONUNBUFFERED=1 uvicorn app_optimized:app --port 8000 2>&1 | tee logs/baseline_backend.log
-   ```
-   `PYTHONUNBUFFERED=1` is required: without it, Python holds the printed SQL in a buffer when output goes through `tee`, so it reaches the log late, or is lost when you stop the server. Check `/api/health` shows `"model":"gemini-3.6-flash"` and `"database_status":"online"`.
-   Windows (PowerShell): `$env:PYTHONUNBUFFERED=1; uvicorn app_optimized:app --port 8000 2>&1 | Tee-Object logs\baseline_backend.log`
-5. Start the frontend (Step 4) and type each question **exactly** as written in the test
-   spreadsheet. Don't avoid the known-bug questions; they're part of the test.
-6. Don't change any code, and never commit `.env` or `logs/`. The `logs/` folder is already git-ignored.
-
-**Reading the log:** each question appears after `📥 Query:`, and the SQL it ran after `📋 EXECUTING SQL`. If you see `FALLBACK: Pre-built SQL` or `SQL generation error`, the AI call failed (often a Gemini "high demand" 503) and a fallback answered instead. Note it, and ask the question again.
-
-```bash
-grep -nE "📥 Query|EXECUTING SQL|FALLBACK|SQL generation error|Success:|FAILED" logs/baseline_backend.log
-```
-
-To go back to the old data afterwards, set `DB_NAME=AIplane` and restart the backend.
-
----
-
-## Step 8: Templates mode (Stage 2): tested answers for the Port's 10 questions
-
-In templates mode the AI **never writes SQL**. It only decides which of the Port's 10 questions you asked. The backend then runs a pre-written, tested query on the `seatac` views, so the same question always gives the same, correct answer. Anything else falls back to views mode, where the AI writes SQL. What changed and why is in [STAGE2_CHANGES.md](STAGE2_CHANGES.md).
-
-**You need:**
-- the `seatac` database (Step 6);
-- `SEATAC_READER_PASSWORD` in `src/backend/.env`;
-- the read-only user `seatac_reader` created with that password. Running the database tests once creates it (`cd src/database && SEATAC_DATA_FILE=/path/to/...xlsx pytest -q`; expect 99 passed, 1 skipped), or run `python scripts/create_reader.py` in the `src/database` venv.
-
-**Start the backend in templates mode.** Set `QUERY_MODE` when you start the server, **not in `.env`**, because a `QUERY_MODE` line in `.env` breaks the legacy tests:
-
-```bash
-# macOS / Linux / Git Bash
-cd src/backend && source venv/bin/activate      # Git Bash on Windows: source venv/Scripts/activate
-QUERY_MODE=templates PYTHONUNBUFFERED=1 uvicorn app_optimized:app --port 8000
-```
-
-```powershell
-# Windows PowerShell
-cd src\backend; venv\Scripts\Activate.ps1
-$env:QUERY_MODE="templates"; $env:PYTHONUNBUFFERED=1; uvicorn app_optimized:app --port 8000
-```
-
-The startup log says templates mode is on. Leave `QUERY_MODE` unset for the old chatbot (`legacy`), or use `views` for Stage 1.
-
-**Try it** (frontend from Step 4). Each question uses at most 1 AI call. If Gemini is busy or over its limit, a keyword match picks the question instead, so these still work:
+The AI only decides which of the Port's 10 questions you asked (1 AI call per question). A tested query then produces the answer, which shows a **Verified answer** badge, the definition and the sample size. If Gemini is busy or over its daily limit, a keyword match picks the question instead.
 
 | Question | A correct answer shows |
 |---|---|
@@ -307,33 +190,80 @@ The startup log says templates mode is on. Leave `QUERY_MODE` unset for the old 
 | What is the average runway occupancy time for arrivals and departures? | arrivals 25.69 s (521), departures 76.50 s (532) |
 | How many takeoffs and landings did each runway have? | 34R busiest: 512 take-offs + 23 landings, 1 missed approach on 34L |
 
-All 10 questions and their expected numbers are in `PRJ/TEN_GROUND_TRUTH_ANSWERS.md` and in the comments of [`src/database/sql/question_queries.sql`](../src/database/sql/question_queries.sql). For Q7 and Q10, the team rules from 2026-11-14 apply: Q7 = 1,053 flights and Q10 19:00 = 58, not the ground-truth file's 1,055 and 57. See [STAGE2_CHANGES.md §4](STAGE2_CHANGES.md#4-decisions-we-made-and-why).
+All 10 questions and their expected numbers are in the comments of [`src/database/sql/question_queries.sql`](../src/database/sql/question_queries.sql) and in [`src/backend/tests/test_templates.py`](../src/backend/tests/test_templates.py). For Q7 and Q10 the team rules from 2026-11-14 apply ([STAGE2_CHANGES.md §4](STAGE2_CHANGES.md#4-decisions-we-made-and-why)).
 
-**Run the backend tests** (no AI calls). They need MySQL, the `seatac` database, and the legacy database named by `DB_NAME` (`AIplane` from Step 2, or `AIplane_v2` from Step 7) for `test_legacy_unchanged.py`:
+**Other questions** fall back to views mode: the AI writes SQL on the `seatac` views, the backend checks it before it runs, and the answer is labelled **AI-generated, not yet verified**. Every answer is for 2025-08-08, the one day in the export (see [HANDOFF.md](../HANDOFF.md)).
+
+---
+
+## Step 8: Run the tests and the benchmark
+
+None of the tests call an AI API. The commands are the same as the README's [Reproduce our results](../README.md#reproduce-our-results).
+
+**Database tests** (they rebuild `seatac` from the export and reset `seatac_reader`):
+
+```bash
+cd src/database && source venv/bin/activate
+SEATAC_DATA_FILE=/path/to/August_8_and_9_2025_Anonymized.xlsx python -m pytest -q      # expect 99 passed, 1 skipped
+python scripts/build_aiplane_v2.py --file /path/to/August_8_and_9_2025_Anonymized.xlsx  # needed by one backend test
+deactivate && cd ../..
+```
+
+**Backend tests** (they need `seatac`, `seatac_reader`, and `AIplane_v2`, the database named by `DB_NAME`, for `test_legacy_unchanged.py`):
 
 ```bash
 cd src/backend && source venv/bin/activate
-PYTHONUTF8=1 python -m pytest -q          # expect 191 passed
+PYTHONUTF8=1 python -m pytest -q                # expect 203 passed
+deactivate && cd ../..
 ```
 
 On Windows, `PYTHONUTF8=1` is required (PowerShell: `$env:PYTHONUTF8=1; python -m pytest -q`). Without it, `test_legacy_unchanged.py` fails reading emoji from `git show`.
+
+**Benchmark** (the backend from Step 5 must be running): asks the 20 test wordings (2 per question) and checks every answer against the expected numbers.
+
+```bash
+src/backend/venv/bin/python scripts/run_benchmark.py --url http://127.0.0.1:8000 --out ~/seatac_benchmark --runs 3
+```
+
+Each run makes up to 20 Gemini requests, and the free tier allows 20 a day per model; after that the keyword match picks the question, and the answers are checked the same way.
+
+---
+
+## Step 9 (optional): Legacy mode and the baseline test
+
+Legacy mode runs the **previous cohort's chatbot**, kept unchanged as the "before" baseline: the AI writes SQL on Team 6's table layout, and it runs as `DB_USER` with all of that account's rights. The backend prints a warning when it starts in this mode. Team 6's sample dump was removed from the repo in December 2026 (it held Port flight records), so legacy mode runs on `AIplane_v2`, the Port's export in Team 6's layout.
+
+1. Build `AIplane_v2` (in the `src/database` venv): `python scripts/build_aiplane_v2.py --file /path/to/...xlsx`. It should print `aircraft_type 18 | flight 1061 | flight_event 11975`, then 3 `UNKNOWN_###` aircraft types covering 238 flights (expected). `.env.example` already sets `DB_NAME=AIplane_v2`.
+2. Start the backend in legacy mode and save its output (it shows the SQL for each question):
+   ```bash
+   cd src/backend && source venv/bin/activate
+   mkdir -p logs && QUERY_MODE=legacy PYTHONUNBUFFERED=1 uvicorn app_optimized:app --host 127.0.0.1 --port 8000 2>&1 | tee logs/baseline_backend.log
+   ```
+   Windows (PowerShell): `$env:QUERY_MODE="legacy"; $env:PYTHONUNBUFFERED=1; uvicorn app_optimized:app --host 127.0.0.1 --port 8000 2>&1 | Tee-Object logs\baseline_backend.log`
+
+   `PYTHONUNBUFFERED=1` makes the printed SQL reach the log straight away. The `logs/` folder is git-ignored.
+3. For the baseline test, type each question **exactly** as written in the test spreadsheet, including the ones the old chatbot gets wrong ("Can you…", "Explain…", questions with numbers): those failures are what is being measured. Its known issues are in [DEVELOPER_GUIDE.md §6](DEVELOPER_GUIDE.md#6-known-issues).
+
+**Reading the log:** each question appears after `📥 Query:`, and the SQL it ran after `📋 EXECUTING SQL`. `FALLBACK: Pre-built SQL` or `SQL generation error` means the AI call failed and a fallback answered.
+
+```bash
+grep -nE "📥 Query|EXECUTING SQL|FALLBACK|SQL generation error|Success:|FAILED" logs/baseline_backend.log
+```
 
 ---
 
 ## Every day after the first setup
 
 ```bash
-# Terminal 1: MySQL must be running (see Step 2a), then:
+# Terminal 1: MySQL must be running (Step 2a), then:
 cd SeaTac-AI/src/backend && source venv/bin/activate      # Windows: venv\Scripts\Activate.ps1
-uvicorn app_optimized:app --reload --port 8000
+uvicorn app_optimized:app --host 127.0.0.1 --port 8000
 
 # Terminal 2
 cd SeaTac-AI/src/frontend && npm run dev
 ```
 
-Stop either server with **Ctrl + C**.
-
-> If you edit `src/backend/.env`, **restart the backend**. `--reload` only watches `.py` files, not `.env`.
+Stop either server with **Ctrl + C**. If you edit `src/backend/.env`, restart the backend.
 
 ---
 
@@ -343,25 +273,25 @@ Stop either server with **Ctrl + C**.
 |---|---|
 | `Can't connect to local MySQL server through socket` | MySQL isn't running. Go back to Step 2a |
 | `Permission denied` when starting MySQL on macOS | You need `sudo` for the official installer's server (Step 2a) |
-| `/api/health` shows `"database_status": "offline"` | MySQL not running, wrong `DB_PASSWORD`, or `DB_NAME` isn't exactly `AIplane` (or `AIplane_v2` for baseline testing) |
-| Every question shows `HTTP 500: {"detail":"Error: 503: No SQL generator configured"}` (Claude) | `CLAUDE_API_KEY` is missing from `src/backend/.env`. Add it and restart the backend |
-| Same `HTTP 500 … No SQL generator configured` message with Gemini; the startup log says `LLM provider 'gemini': NOT CONFIGURED (missing API key) ❌`, and `/api/health` shows `"status": "degraded"` with `"llm_status": "not configured"` | `GEMINI_API_KEY` is missing (or empty) while `LLM_PROVIDER=gemini`. Add your key and restart the backend |
-| Backend won't start: `ModuleNotFoundError: No module named 'google'` | The Gemini package isn't installed. Run `pip install -r requirements.txt` in the `src/backend` venv |
-| Answers look random (`Found 10 results.`) or greetings are canned, and the log shows `SQL generation error: 404 NOT_FOUND …` saying the model is **no longer available** (`/api/health` still says healthy, because it never calls Gemini) | The Gemini model has been shut down. `gemini-2.5-flash` was retired on 2026-10-16. Pull `main` (the default is now `gemini-3.6-flash`) and set `GEMINI_MODEL=gemini-3.6-flash` in `src/backend/.env`, or delete that line to use the default. A `GEMINI_MODEL` line left at the old model overrides the new default. Restart the backend |
-| Answers look random (`Found 10 results.`) and the log shows `SQL generation error` | The AI call failed: a wrong or expired key, a Gemini "high demand" 503, or the free-tier limit. Check the log line, wait, and ask again |
-| Questions return an authentication error | The Claude key is wrong or expired, or it's still a placeholder |
-| `pip install` fails building `pydantic-core` | Your Python is too new. Recreate the venv with Python 3.12 (Step 3) |
-| Frontend says "Cannot connect to backend at http://localhost:8000" | The backend isn't running, or it's on a different port. To point elsewhere, create `src/frontend/.env` with `VITE_API_URL=http://localhost:PORT` (note: `VITE_API_URL`, not `VITE_API_BASE_URL`) and restart `npm run dev` |
+| Backend stops at startup: `QUERY_MODE=templates needs SEATAC_READER_PASSWORD` or `can't log in to MySQL as the read-only user` | `SEATAC_READER_PASSWORD` is missing from `.env`, or `seatac_reader` wasn't created with it. Run `create_reader.py` (Step 4c) |
+| `/api/health` shows `"database_status": "offline"` | MySQL stopped after the backend started, or `seatac_reader`'s password changed. Restart the backend |
+| `/api/health` shows `"llm_status": "not configured"`; the startup log says `NOT CONFIGURED (missing API key)` | `GEMINI_API_KEY` is missing or empty (or `CLAUDE_API_KEY` with `LLM_PROVIDER=claude`). Add it and restart the backend |
+| Answers are slow, or the log shows a Gemini `503` (high demand) or `429 RESOURCE_EXHAUSTED` | Gemini is busy or the free tier's daily limit (20 requests per model) is used up. The 10 questions still work through the keyword match; wait, or use another key |
+| Log shows `404 NOT_FOUND … no longer available` for the model | Google retired that model (`gemini-2.5-flash` was shut down on 2026-10-16). Set `GEMINI_MODEL=gemini-3.6-flash` in `.env`, or delete that line to use the default. Restart the backend |
+| An answer has no "**Sample:** based on ..." line and is labelled AI-generated; the log shows `-> stage 1 (views mode)` | The question didn't match one of the 10 Port questions, so views mode (AI-written SQL) answered. Rephrase it closer to the 10 questions |
+| Backend won't start: `ModuleNotFoundError: No module named 'google'` | Run `pip install -r requirements.txt` in the `src/backend` venv |
+| `pip install` fails building `pydantic-core` | Your Python is too new. Recreate the venv with Python 3.12 (Step 5) |
+| Frontend says "Cannot connect to backend at http://localhost:8000" | The backend isn't running, or it's on a different port. To point elsewhere, create `src/frontend/.env` with `VITE_API_URL=http://localhost:PORT` (see `src/frontend/.env.example`) and restart `npm run dev` |
+| The browser console shows a CORS error | The page isn't on an address in `ALLOWED_ORIGINS`. Open http://localhost:3000, or add your address to `ALLOWED_ORIGINS` in `.env` and restart the backend |
+| http://127.0.0.1:3000 doesn't load | The frontend listens on `localhost`; open http://localhost:3000 |
 | `Address already in use` on port 8000 or 3000 | Another copy is running. macOS: `lsof -i :8000`, then `kill <PID>`. Windows: `netstat -ano \| findstr :8000`, then `taskkill /PID <PID> /F` |
-| `Unknown database 'AIplane'` | Step 2b didn't run, or failed. Run it again from the `SeaTac-AI` folder |
 | `Unknown collation: utf8mb4_0900_ai_ci` | You're on MariaDB or MySQL 5.x. Install MySQL 8+ |
-| Templates or views mode: `Access denied for user 'seatac_reader'` | `seatac_reader` doesn't exist yet, or its password differs from `SEATAC_READER_PASSWORD` in `.env`. Run the database tests once, or `scripts/create_reader.py` (Step 8) |
-| In templates mode an answer has no "**Sample:** based on ..." line, and the log shows `-> stage 1 (views mode)` | The question didn't match one of the 10 Port questions, so views mode (AI-written SQL) answered. Rephrase it closer to the 10 questions |
-| 5 tests in `test_legacy_unchanged.py` fail | `QUERY_MODE` is set in `src/backend/.env`. Remove that line and set it on the command line instead (Step 8) |
+| `test_legacy_unchanged.py` fails with "is the legacy database loaded?" | `AIplane_v2` doesn't exist. Build it (Step 8) |
 | Tests fail with `UnicodeDecodeError: 'charmap' codec` on Windows | Run pytest with `PYTHONUTF8=1` (Step 8) |
 
 ## Things that look like setup steps but aren't
 
-The previous cohort's `README.md` mentioned these. **Ignore them**:
-- `npm install` / `npm run dev` **in the root folder**: there's no root `package.json`. The Electron desktop app can't run yet.
-- `QUICK_START.md`, `MODAL_API_KEY`: these don't exist or aren't used.
+The previous cohorts' docs mentioned these. **Ignore them**:
+- `npm install` / `npm run dev` **in the root folder**: there's no root `package.json`. The Electron desktop app from Fall 2025 can't run.
+- Loading `src/database/data/AIplane.sql`: Team 6's dump was removed in December 2026. Only its table layout is kept (`AIplane_schema.sql`, no rows).
+- `QUICK_START.md`, `MODAL_API_KEY`, the Railway deployment: these don't exist or aren't used.

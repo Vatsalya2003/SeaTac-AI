@@ -101,7 +101,7 @@ From [`backend/requirements.txt`](../src/backend/requirements.txt):
 
 ### 3b. Data loading (`src/database/`)
 
-From [`src/database/requirements.txt`](../src/database/requirements.txt). Use a separate venv in `src/database/` (see [SETUP_GUIDE.md](SETUP_GUIDE.md#step-6-optional-load-the-ports-new-data-seatac)).
+From [`src/database/requirements.txt`](../src/database/requirements.txt). Use a separate venv in `src/database/` (see [SETUP_GUIDE.md](SETUP_GUIDE.md#step-4-load-the-ports-data-seatac-and-create-the-read-only-login)).
 
 | Library | Version (pin / installed) | Used by | What for | Why chosen |
 |---|---|---|---|---|
