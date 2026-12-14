@@ -382,3 +382,15 @@ def test_provisional_notes_wording(ans):
         text = ans(q)["answer"]
         assert "_Note: Provisional: " in text and "awaiting Port confirmation." in text, f"{q} provisional note"
         assert "PENDING PORT CONFIRMATION" not in text and "PROVISIONAL" not in text, f"{q} old wording"
+
+
+def test_benchmark_script_uses_the_same_wordings():
+    """scripts/run_benchmark.py asks the running app the same 20 wordings as PHRASINGS above."""
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[3] / "scripts" / "run_benchmark.py"
+    spec = importlib.util.spec_from_file_location("run_benchmark", path)
+    bench = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bench)
+    assert bench.PHRASINGS == PHRASINGS
+    assert sorted(bench.CHECKS) == sorted(PHRASINGS)
