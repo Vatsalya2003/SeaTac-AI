@@ -5,7 +5,7 @@
 > A step-by-step guide to run the current system locally: the chatbot in **templates mode** on the `seatac` database. It takes about 20 minutes. The short version is the [README Quick start](../README.md#quick-start).
 > Background: [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) · How the code works: [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) · Database: [DB_GUIDE.md](DB_GUIDE.md) · Known limitations: [HANDOFF.md](../HANDOFF.md)
 >
-> **Last checked on 2026-12-14** on macOS (Apple Silicon) with MySQL 8.4.8, Python 3.12 and Node 22, from a fresh copy on an empty MySQL server, with the project account from Step 2. Templates mode was also run on Windows 10 on 2026-11-13 (MySQL 8.0.41, Python 3.12, Git Bash). The Windows commands below are otherwise untested; if one is wrong, please fix it here.
+> **Last checked on 2026-12-14** on macOS (Apple Silicon) with MySQL 8.4.8, Python 3.12 and Node 22, from a fresh copy on an empty MySQL server, with the project account from Step 2, every step through Step 9. That run had no AI key, so the keyword match picked the questions. Templates mode was also run on Windows 10 on 2026-11-13 (MySQL 8.0.41, Python 3.12, Git Bash). The Windows commands below are otherwise untested; if one is wrong, please fix it here.
 
 ---
 
@@ -115,7 +115,7 @@ python create_reader.py
 deactivate && cd ../../..
 ```
 
-- `load_aerobahn.py` drops and rebuilds the `seatac` database only. It takes under a minute and ends with `Loaded into seatac: raw_flight_details 1061, flights 1061, aircraft_types 16`.
+- `load_aerobahn.py` drops and rebuilds the `seatac` database only. It takes under a minute and prints ``Loaded into `seatac`: raw_flight_details 1061, flights 1061, aircraft_types 16``, followed by a few aircraft types whose details differ between rows and the value it used (expected).
 - `check_seatac.py` should show 1,061 legs (525 arrivals, 535 departures, 1 missed approach), `duplicate (flight_info_id, operation) pairs = 0`, every `sea_date` = 2025-08-08, and every view in `metric_rules.yaml` marked `exists`. Section 6 says `skipped` unless you have Team 6's old `AIplane` database; that's expected. It prints counts and exclusions only, never metric averages.
 - `create_reader.py` prints `seatac_reader@localhost: SELECT on 10 views in seatac, nothing else`.
 
