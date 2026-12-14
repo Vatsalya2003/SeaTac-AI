@@ -23,7 +23,7 @@ SeaTac-AI/
 ├── HANDOFF.md                         Known limitations and next steps for whoever takes the project over
 ├── LICENSE                            Apache 2.0
 ├── AI_USE.md                          How the team used AI tools (course rubric)
-├── docs/                              Project Plan PDF, these guides, QUERY_EXAMPLES.md (from Fall 2025)
+├── docs/                              Project Plan PDF and these guides (Fall 2025's QUERY_EXAMPLES.md is in docs/legacy/)
 │   ├── DB_SCHEMA.md                   ★ New `seatac` database: tables, columns, views, checks
 │   ├── DATA_CHANGES.md                Old sample vs the Port's updated export
 │   ├── legacy/DB_SCHEMA_TEAM6.md      Team 6's `AIplane` schema (used by legacy mode only)
