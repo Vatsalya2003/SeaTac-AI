@@ -18,7 +18,7 @@
 - The same question always gives the same SQL and the same answer.
 - Each question uses at most 1 AI call. If Gemini is down or over its limit, a keyword match picks the question instead.
 - Questions outside the 10 still work: they fall back to Stage 1 (views mode).
-- **174 backend tests pass.** Legacy mode and views mode are unchanged.
+- **174 backend tests pass** (on 2026-11-14; 203 today, see [SETUP_GUIDE.md](SETUP_GUIDE.md) Step 8). Legacy mode and views mode are unchanged.
 
 ## 2. What changed, file by file
 
@@ -108,8 +108,8 @@ To go back to the old ground-truth rules, change one filter (Q7) or one view (Q1
 The Stage 2 guide was written on macOS. On Windows:
 
 - Run backend pytest with **`PYTHONUTF8=1`**. Otherwise `test_legacy_unchanged.py` fails decoding emoji in `git show` output.
-- **Don't put `QUERY_MODE` in `.env`.** `load_dotenv()` puts it back during the legacy test, and 5 tests fail. Set it on the command line when you start the server.
-- With both fixes: database tests show 99 passed and 1 skipped; backend tests show 174 passed.
+- ~~**Don't put `QUERY_MODE` in `.env`.**~~ Fixed since: the legacy test now sets `QUERY_MODE` itself, so it can go in `.env`.
+- With both fixes: database tests show 99 passed and 1 skipped; backend tests show 174 passed (203 today).
 
 ## 8. Rules we kept
 
