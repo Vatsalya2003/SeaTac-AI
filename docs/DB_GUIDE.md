@@ -1,6 +1,6 @@
 # SeaTac AI database guide (`seatac`)
 
-**For:** team members working on or using the new database **Branch:** `test_1` · **Status:** built, checked and tested (99 tests pass, 1 intentional skip) **Related docs in the repo:** [DB_SCHEMA.md](DB_SCHEMA.md) (full column list), [DATA_CHANGES.md](DATA_CHANGES.md) (old vs new data), [CLIENT_CONFIRMED_RULES.md](CLIENT_CONFIRMED_RULES.md) (the Port’s rules), [SETUP_GUIDE.md](SETUP_GUIDE.md) (setup), [DEVELOPER_GUIDE.md §2.8](DEVELOPER_GUIDE.md#28-testing) (tests)
+**For:** anyone working on or using the new database · **Branch:** `main` · **Status:** built, checked and tested (99 tests pass, 1 intentional skip) **Related docs in the repo:** [DB_SCHEMA.md](DB_SCHEMA.md) (full column list), [DATA_CHANGES.md](DATA_CHANGES.md) (old vs new data), [CLIENT_CONFIRMED_RULES.md](CLIENT_CONFIRMED_RULES.md) (the Port’s rules), [SETUP_GUIDE.md](SETUP_GUIDE.md) (setup), [DEVELOPER_GUIDE.md §2.8](DEVELOPER_GUIDE.md#28-testing) (tests)
 
 ---
 
@@ -17,7 +17,7 @@ The chatbot will only query these views. It never writes joins or guesses formul
 ## 2. Quick start
 
 ```bash
-git fetch && git checkout test_1
+git pull            # on main
 cd src/database
 python3.12 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
@@ -301,15 +301,15 @@ The tests rebuild `seatac` (never `AIplane` or `AIplane_v2`), and need `SEATAC_R
 - **Never commit** the Excel file, any database dump, `.env` or logs.
 - **Don’t print metric averages or final answers** in scripts or messages. The Validation team calculates expected answers independently.
 - **Don’t change `AIplane` or `AIplane_v2`.**
-- **Follow the Port’s rules exactly.** If a rule is unclear, ask in the team chat before guessing.
+- **Follow the Port’s rules exactly.** If a rule is unclear, ask the Port before guessing, and record the answer in `CLIENT_CONFIRMED_RULES.md`.
 
 ### Workflow
 
-1. Pull `test_1` and create your own branch, e.g. `db-views-q5`.
+1. Pull `main` and create your own branch, e.g. `db-views-q5`.
 2. Make small changes and small commits.
 3. Rebuild and check: `python load_aerobahn.py --file …`, then `python check_seatac.py` and `pytest -q`.
 4. Update the docs in the same change (`DB_SCHEMA.md`, `metric_rules.yaml` and this guide if needed).
-5. Open a pull request into `test_1` and ask a teammate to review.
+5. Open a pull request into `main` and ask a teammate to review.
 
 ### Checklist for changing or adding a view
 

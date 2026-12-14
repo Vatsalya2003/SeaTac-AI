@@ -7,7 +7,7 @@
 >
 > **Source data:** the Port of Seattle's Aerobahn export `August_8_and_9_2025_Anonymized.xlsx` (one sheet, 1,061 rows × 585 columns). **It is private and not in this repo.** Neither is any dump of this database: it contains real tail numbers and transponder codes. Built by [`src/database/scripts/load_aerobahn.py`](../src/database/scripts/load_aerobahn.py). Numbers below were verified on 2026-10-19 with [`check_seatac.py`](../src/database/scripts/check_seatac.py).
 >
-> ⚠️ **The chatbot does not use this database yet.** It still queries Team 6's `AIplane` until it is switched to these views.
+> **The chatbot uses this database** in templates mode (the default) and views mode, through the views below, as the read-only user `seatac_reader`. Only legacy mode still queries Team 6's tables (`AIplane_v2`).
 
 ---
 
