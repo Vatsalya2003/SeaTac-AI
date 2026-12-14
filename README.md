@@ -18,11 +18,11 @@ This project lets leaders ask those questions in plain English. The goal for thi
 
 | Area | Status |
 |---|---|
-| Chatbot (web app + API) | **Templates mode** (`QUERY_MODE=templates`) is the current system. Gemini (`gemini-3.6-flash`) only decides which of the Port’s 10 questions was asked. A tested SQL query then answers it as the read-only user `seatac_reader`, and the answer states the definition and sample size. If Gemini is unavailable, a keyword match picks the question. Other questions fall back to views mode (AI-written SQL on the `seatac` views, checked before it runs) and are labelled as AI-generated |
+| Chatbot (web app + API) | **Templates mode** (the default) is the current system. Gemini (`gemini-3.6-flash`) only decides which of the Port’s 10 questions was asked. A tested SQL query then answers it as the read-only user `seatac_reader`, and the answer states the definition and sample size. If Gemini is unavailable, a keyword match picks the question. Other questions fall back to views mode (AI-written SQL on the `seatac` views, checked before it runs) and are labelled as AI-generated |
 | Database (`seatac`) | Built from the Port’s updated export: 1,061 flight legs on 2025-08-08 (525 arrivals, 535 departures, 1 missed approach), with a raw table, a clean `flights` table, `aircraft_types` and 10 views |
 | Question definitions | Confirmed by the Port for all 10 questions. Q3 (hatched-area boundary), Q7 (section-entry time, approximated) and Q10 (counting the one take-off with no runway) are marked provisional until the Port confirms them |
 | Accuracy | All 10 answers match the team’s hand-calculated expected answers (Q7 and Q10 follow the team rules of 2026-11-14; see [STAGE2_CHANGES.md](docs/STAGE2_CHANGES.md)). The 20 expected-answer wordings (2 per question), asked 3 times each on 2026-12-09, gave 60 correct answers out of 60 |
-| Tests | Database: 99 passed, 1 skipped on purpose. Backend: 191 passed. Neither suite calls an AI API |
+| Tests | Database: 99 passed, 1 skipped on purpose. Backend: 203 passed. Neither suite calls an AI API. Commands: [Reproduce our results](#reproduce-our-results) |
 | Legacy mode | The previous cohort’s chatbot (AI-written SQL on Team 6’s table layout, filled from the Port’s current export as `AIplane_v2`) is kept unchanged as the “before” baseline. Its setup is in [docs/legacy/LEGACY_SETUP.md](docs/legacy/LEGACY_SETUP.md) |
 | Known limitations and next steps | [HANDOFF.md](HANDOFF.md) |
 
@@ -45,9 +45,12 @@ The definition of each question is in [`src/database/metric_rules.yaml`](src/dat
 
 ## How it works
 
-**Today:** the user types a question → the backend asks an LLM to write SQL → the SQL runs on MySQL → the LLM writes a short summary → the app shows text, a table and a chart.
+1. The user types a question in the web app.
+2. **Gemini only decides which of the Port’s 10 questions it is.** If Gemini is busy or over its limit, a keyword match decides.
+3. The backend runs that question’s **tested SQL query** on the `seatac` metric views, logged in as the read-only user `seatac_reader`. The views have the Port’s definitions and exclusion rules built in.
+4. **Code, not the AI, writes the answer** from the result: the number, the definition used, how many flights were included or excluded, and whether the Port has confirmed the rule. The app shows it with a **Verified answer** badge, a table and a chart.
 
-**Planned for this term:** the chatbot will query only the new metric views, which have the Port’s definitions and exclusion rules built in. Each answer will state the definition used and how many flights were included or excluded.
+Questions outside the 10 fall back to **views mode**: the AI writes SQL on the same views, the backend checks it before it runs (a single SELECT on the approved views only), and the answer is labelled **AI-generated, not yet verified**. Details: [docs/DEVELOPER_GUIDE.md §3](docs/DEVELOPER_GUIDE.md) and [docs/STAGE2_CHANGES.md](docs/STAGE2_CHANGES.md).
 
 ## Tech stack
 
@@ -57,7 +60,7 @@ The definition of each question is in [`src/database/metric_rules.yaml`](src/dat
 | Backend | Python 3.12, FastAPI |
 | Database | MySQL 8 (`seatac`; `AIplane_v2` for legacy mode and its test) |
 | Data loading | pandas, openpyxl, PyMySQL |
-| LLM | Anthropic Claude (Gemini support in progress) |
+| AI | Google Gemini (`gemini-3.6-flash`) by default; Anthropic Claude optional (`LLM_PROVIDER=claude`) |
 
 The Electron desktop wrapper from Fall 2025 is still in `src/electron/` but can’t be built or run.
 
@@ -65,31 +68,35 @@ The Electron desktop wrapper from Fall 2025 is still in `src/electron/` but can�
 
 ```
 SeaTac-AI/
+├── HANDOFF.md                Known limitations and next steps: start here if you’re taking the project over
 ├── AI_USE.md                 How AI tools were used, and how we verified the output
-├── HANDOFF.md                Known limitations and next steps
 ├── LICENSE
 ├── README.md
+├── scripts/
+│   └── run_benchmark.py      Asks the running app the 20 test wordings and checks every answer
 ├── docs/
-│   ├── PROJECT_SUMMARY.md    Background and history
-│   ├── TECH_STACK.md         Technologies and versions
-│   ├── DB_GUIDE.md           Start here for the new database: layers, views, rules, how to contribute
-│   ├── DB_SCHEMA.md          The new database: tables, views, keys, checks
-│   ├── seatac_schema.sql     Structure-only schema export (no data), for ER diagram tools
-│   ├── DATA_CHANGES.md       Old sample vs the Port’s updated data
+│   ├── SETUP_GUIDE.md        Step-by-step setup, tests, troubleshooting
 │   ├── DEVELOPER_GUIDE.md    How the code works, known issues
-│   ├── SETUP_GUIDE.md        Step-by-step local setup
-│   ├── PROPOSAL_FACT_CHECK.md
-│   ├── QUERY_EXAMPLES.md
-│   ├── legacy/               The previous cohorts’ versions: old setup steps (LEGACY_SETUP.md), schema doc, READMEs, setup.sh
-│   └── SeaTac-AI_Project_Plan_V3.pdf
+│   ├── DB_GUIDE.md           Start here for the database: layers, views, rules, how to contribute
+│   ├── DB_SCHEMA.md          The database: tables, views, keys, checks
+│   ├── CLIENT_CONFIRMED_RULES.md  The Port’s confirmed calculation rules for the 10 questions
+│   ├── STAGE2_CHANGES.md     How templates mode was built, and the decisions made
+│   ├── DATA_CHANGES.md       Team 6’s old sample vs the Port’s updated data
+│   ├── TECH_STACK.md         Technologies and versions
+│   ├── PROJECT_SUMMARY.md    Background and history
+│   ├── seatac_schema.sql     Structure-only schema export (no data), for ER diagram tools
+│   ├── diagrams/             Database diagrams (seatac, AIplane_v2)
+│   ├── PROPOSAL_FACT_CHECK.md  Fact check of the project plan (October 2026)
+│   ├── SeaTac-AI_Project_Plan_V3.pdf
+│   └── legacy/               The previous cohorts’ versions: old setup steps, schema doc, READMEs, query examples, setup.sh
 └── src/
-    ├── backend/              FastAPI chatbot (app_optimized.py is the live server)
+    ├── backend/              FastAPI chatbot: app_optimized.py (the server), templates.py, intent.py, views_mode.py, tests/
     ├── frontend/             React web app
     ├── database/
     │   ├── data/             Layouts only, no rows: AIplane_schema.sql (Team 6’s tables), field_mapping_columns.csv
-    │   ├── scripts/          load_aerobahn.py, check_seatac.py, build_aiplane_v2.py, create_reader.py
+    │   ├── scripts/          load_aerobahn.py, check_seatac.py, create_reader.py, build_aiplane_v2.py
     │   ├── tests/            Automated tests for the seatac database (pytest -q)
-    │   ├── sql/              seatac_views.sql (the metric views)
+    │   ├── sql/              seatac_views.sql (the metric views), question_queries.sql (the 10 questions)
     │   ├── metric_rules.yaml Definitions for the 10 questions
     │   └── requirements.txt
     └── electron/             Fall 2025 desktop wrapper (not runnable)
@@ -104,21 +111,30 @@ New to the database? Start with [docs/DB_GUIDE.md](docs/DB_GUIDE.md), then [docs
 - a free Gemini API key: create one at https://aistudio.google.com (Get API key)
 - the Port’s export `August_8_and_9_2025_Anonymized.xlsx`, which is private and not in this repo
 
-Windows commands and troubleshooting are in [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md). Start each block below from the `SeaTac-AI` folder.
+Windows commands, more detail and troubleshooting are in [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md). Start each block below from the `SeaTac-AI` folder.
 
-**1. Get the code and create the settings file**
+**1. Get the code, create a MySQL account for the project, and create the settings file**
 
 ```bash
 git clone https://github.com/Vatsalya2003/SeaTac-AI.git && cd SeaTac-AI
 cp src/backend/.env.example src/backend/.env
 ```
 
-Then edit `src/backend/.env`:
-- **`LLM_PROVIDER=gemini`** and **`GEMINI_API_KEY=`** your key. Without `LLM_PROVIDER=gemini`, the backend looks for a Claude key instead and the AI is switched off.
-- **`DB_USER` / `DB_PASSWORD`:** a MySQL account that can create databases. Only the loader and the tests use it.
+Create the project’s MySQL account once, logged in as root (`mysql -u root -p`), with your own password. The setup scripts and tests use it instead of root:
+
+```sql
+CREATE USER 'seatac_admin'@'localhost' IDENTIFIED BY 'choose-a-strong-password';
+GRANT ALL PRIVILEGES ON `seatac`.* TO 'seatac_admin'@'localhost' WITH GRANT OPTION;
+GRANT ALL PRIVILEGES ON `AIplane_v2`.* TO 'seatac_admin'@'localhost';
+GRANT CREATE USER ON *.* TO 'seatac_admin'@'localhost';
+```
+
+Then edit `src/backend/.env` (every setting is explained in the file):
+- **`GEMINI_API_KEY`:** your key. Gemini is the default provider.
+- **`DB_USER` / `DB_PASSWORD`:** `seatac_admin` and the password you just chose.
 - **`SEATAC_READER_PASSWORD`:** pick a strong password for the chatbot’s read-only login, `seatac_reader`.
 
-**2. Build the `seatac` database (required) and the read-only user**
+**2. Build the `seatac` database and the read-only user**
 
 ```bash
 cd src/database
@@ -133,20 +149,20 @@ deactivate && cd ../../..   # back to the SeaTac-AI folder
 
 The scripts read `DB_*` and `SEATAC_READER_PASSWORD` from `src/backend/.env`.
 
-**3. Start the backend in templates mode** (keep this terminal open)
+**3. Start the backend** (keep this terminal open)
 
 ```bash
 cd src/backend
 python3.12 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-QUERY_MODE=templates uvicorn app_optimized:app --port 8000
+uvicorn app_optimized:app --host 127.0.0.1 --port 8000
 ```
 
-The startup log should say `Query mode: templates`. Then open http://localhost:8000/api/health:
+Templates mode is the default. The startup log should say `Query mode: templates`. Then open http://localhost:8000/api/health:
 - **Ready:** `"status":"healthy"` and `"database_status":"online"`.
-- **Gemini key or `LLM_PROVIDER` missing:** `"status":"degraded"` with `"llm_status":"not configured"`. The 10 questions still work when the keyword match recognises the wording; anything else can’t be answered until the key is set.
+- **Gemini key missing:** `"status":"degraded"` with `"llm_status":"not configured"`. The 10 questions still work when the keyword match recognises the wording; anything else can’t be answered until the key is set.
 
-In templates mode the backend always connects as `seatac_reader`, whatever `DB_USER` says.
+In templates mode the backend always connects as `seatac_reader`, whatever `DB_USER` says. It listens on this computer only (`127.0.0.1`) and accepts browser requests only from `ALLOWED_ORIGINS` (default `http://localhost:3000`).
 
 **4. Start the frontend** (a second terminal)
 
@@ -154,22 +170,30 @@ In templates mode the backend always connects as `seatac_reader`, whatever `DB_U
 cd src/frontend && npm install && npm run dev      # open http://localhost:3000
 ```
 
-**Optional: run the tests** (no AI calls)
+The previous cohort’s chatbot (legacy mode) has its own steps in [docs/legacy/LEGACY_SETUP.md](docs/legacy/LEGACY_SETUP.md).
+
+## Reproduce our results
+
+**Tests** (no AI calls). The database tests rebuild `seatac` from the export and reset `seatac_reader`; one backend test runs the old chatbot on `AIplane_v2`, so build that first.
 
 ```bash
 cd src/database && source venv/bin/activate
-SEATAC_DATA_FILE=/path/to/August_8_and_9_2025_Anonymized.xlsx pytest -q   # expect 99 passed, 1 skipped (rebuilds `seatac`)
-python scripts/build_aiplane_v2.py --file /path/to/August_8_and_9_2025_Anonymized.xlsx   # old-layout copy for the legacy-mode test
+SEATAC_DATA_FILE=/path/to/August_8_and_9_2025_Anonymized.xlsx python -m pytest -q      # expect 99 passed, 1 skipped
+python scripts/build_aiplane_v2.py --file /path/to/August_8_and_9_2025_Anonymized.xlsx
+deactivate && cd ../..
+
+cd src/backend && source venv/bin/activate
+PYTHONUTF8=1 python -m pytest -q                                                          # expect 203 passed
+deactivate && cd ../..
 ```
+
+**Benchmark.** With the backend running (Quick start step 3), this asks the app the 20 test wordings (2 per question) and checks every answer against the team’s hand-calculated expected answers. It needs no API key; the backend uses its own.
 
 ```bash
-cd src/backend && source venv/bin/activate
-python -m pytest -q                                                        # expect 191 passed
+src/backend/venv/bin/python scripts/run_benchmark.py --url http://127.0.0.1:8000 --out ~/seatac_benchmark --runs 3
 ```
 
-`test_legacy_unchanged.py` runs the old chatbot on the database named by `DB_NAME` (`AIplane_v2` in `.env.example`). Without it, that one test fails with "is the legacy database loaded?".
-
-The previous cohort’s chatbot (legacy mode) has its own steps in [docs/legacy/LEGACY_SETUP.md](docs/legacy/LEGACY_SETUP.md).
+It writes each response, a per-case results file and `summary.txt` to `--out`, and exits with 0 only if every answer matched. Our result on 2026-12-09, with the same checks: **60 of 60 answers matched over 3 runs**, identical in every run. Gemini picked the question 27 times, all correctly, before hitting its free-tier limit (20 requests a day per model); the keyword match picked the other 33.
 
 ## Data
 
