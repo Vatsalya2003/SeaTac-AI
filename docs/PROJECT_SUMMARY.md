@@ -5,7 +5,7 @@
 > **Read this first.** It explains what the project is, how it got here, and where our team picks up.
 > Related docs: [TECH_STACK.md](TECH_STACK.md) · [DB_SCHEMA.md](DB_SCHEMA.md) · [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) · [SETUP_GUIDE.md](SETUP_GUIDE.md) (run it locally)
 >
-> Written 2026-09-29 from `OLD Data/` and the `SeaTac-AI` repo at commit `111fd5a`. When something is uncertain, it is marked **⚠️ Unverified** or **❓ No documented reason**.
+> Written 2026-09-29 from `OLD Data/` and the `SeaTac-AI` repo at commit `edbe963`. Commit hashes in these docs are the ones after the December 2026 history cleanup; Team 6's original repository has the same commits under their old hashes. When something is uncertain, it is marked **⚠️ Unverified** or **❓ No documented reason**.
 
 ---
 
@@ -106,14 +106,14 @@ Sources: the mid-term deck `OLD Data/Port-of-Seattle-SEA-Airfield-Data-Intellige
 
 | Date | Commit | Change |
 |---|---|---|
-| Mar 11 | `ffcd4e8` | First FastAPI backend: LangChain plus **Gemini 2.5-flash** |
-| Mar 13 | `f2dbd2c` | "Modal Edition v7.0": a **fine-tuned CodeLlama-7B** on Modal writes the SQL, and **OpenRouter** (Gemini 2.0 flash) checks it |
+| Mar 11 | `98a0c9f` | First FastAPI backend: LangChain plus **Gemini 2.5-flash** |
+| Mar 13 | `e85089c` | "Modal Edition v7.0": a **fine-tuned CodeLlama-7B** on Modal writes the SQL, and **OpenRouter** (Gemini 2.0 flash) checks it |
 | Mar 18 | several | Frontend and database files uploaded to this repo |
-| Mar 24 | `7c13e84`, `7feb7e9` (Jo) | Four **ramp event types** added to the schema and the import script (details in [Team 6 schema](legacy/DB_SCHEMA_TEAM6.md#known-schema-issues)) |
-| Apr 13 | `90b73ee` | "Claude Validator v7.4": **Claude replaces OpenRouter** as the SQL checker. Saved as `backend/app.py` |
-| May 4 | `bd96976`, `a1bd9f2` | **`backend/app_optimized.py` v8.0**: Claude writes the SQL directly and Modal is switched off "for presentation speed". **Railway deployment** config added |
+| Mar 24 | `04400f7` (Jo; a second commit that day changed only `AIplane.sql` and was removed in the December 2026 history cleanup) | Four **ramp event types** added to the schema and the import script (details in [Team 6 schema](legacy/DB_SCHEMA_TEAM6.md#known-schema-issues)) |
+| Apr 13 | `4567a4b` | "Claude Validator v7.4": **Claude replaces OpenRouter** as the SQL checker. Saved as `backend/app.py` |
+| May 4 | `abe95b7`, `3c4715e` | **`backend/app_optimized.py` v8.0**: Claude writes the SQL directly and Modal is switched off "for presentation speed". **Railway deployment** config added |
 | May 5 | many | Frontend: login screen, CSV export, chart/table toggle |
-| May 7 | `111fd5a` | README updated with the live Railway link and demo login. **Last commit** |
+| May 7 | `edbe963` | README updated with the live Railway link and demo login. **Last commit** |
 
 **Important:** the mid-term plan and the final code differ.
 - **Gemma 2-2B** doesn't appear anywhere in the repo. The fine-tuned model in the code is **CodeLlama-7B**. ❓ No documented reason for the switch.
@@ -126,14 +126,14 @@ Sources: the mid-term deck `OLD Data/Port-of-Seattle-SEA-Airfield-Data-Intellige
 - **Deployed:** the backend (`app_optimized.py`) ran on Railway, and the frontend probably did too. The README linked to it with a shared demo login. **Checked on 2026-10-08: the deployment is gone** (the app URL returns 404 "Application not found").
 - **Pipeline in use:** the question goes to Claude, which writes SQL. The SQL gets an automatic fix for common event-name mistakes, a time filter is added, the query runs on MySQL, and Claude writes a 2–3 sentence "insight". Walkthrough in [DEVELOPER_GUIDE.md → How a query flows](DEVELOPER_GUIDE.md#3-how-a-question-flows-through-the-system-end-to-end).
 - **Kept but switched off:** the CodeLlama fine-tune (`modal_finetune.py`, `modal_serve.py`), the training data (507 examples) and the Claude validator.
-- **Claimed:** 91% accuracy ([`README.md`](../README.md)). Commit `37563d8` (Apr 26) changed the README figure from 78% to 91% with the message "Updated performance metrics". ⚠️ The repo has no test set, evaluation script or results, so we can't reproduce it. It's also unclear which pipeline was measured (CodeLlama + Claude, or Claude alone).
+- **Claimed:** 91% accuracy ([`README.md`](../README.md)). Commit `8f71c0f` (Apr 26) changed the README figure from 78% to 91% with the message "Updated performance metrics". ⚠️ The repo has no test set, evaluation script or results, so we can't reproduce it. It's also unclear which pipeline was measured (CodeLlama + Claude, or Claude alone).
 - **Not done** (compared with their own plan): user testing with the operations team, measured accuracy across all 10 questions, a working desktop (Electron) build, and real-time data.
 
 ---
 
 ## 6. Where we (Team 2) pick up
 
-**What changed since we forked:** nothing. `git status` is clean, and the last commit (`111fd5a`, May 7, 2026) is Abhishek's. The only difference is the remote (`origin` now points to `Vatsalya2003/SeaTac-AI`).
+**What changed since we forked:** nothing. `git status` is clean, and the last commit (`edbe963`, May 7, 2026) is Abhishek's. The only difference is the remote (`origin` now points to `Vatsalya2003/SeaTac-AI`).
 
 **What we inherit:**
 - A working web chat app, as long as you have a Claude API key and a MySQL database. See [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) for setup.

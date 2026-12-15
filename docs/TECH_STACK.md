@@ -5,7 +5,7 @@
 > Every technology in the current repo, layer by layer: its version, where it's used, and **why it was chosen** (with a source) or "❓ No documented reason found".
 > Related docs: [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) · [DB_SCHEMA.md](DB_SCHEMA.md) · [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) · [SETUP_GUIDE.md](SETUP_GUIDE.md) (run it locally)
 >
-> The tables in §1–6 describe the repo **as inherited** at commit `111fd5a`. A `^` means "this version or a newer compatible one". For what actually runs today, see the next section.
+> The tables in §1–6 describe the repo **as inherited** at commit `edbe963`. A `^` means "this version or a newer compatible one". For what actually runs today, see the next section.
 
 ---
 
@@ -85,13 +85,13 @@ From [`backend/requirements.txt`](../src/backend/requirements.txt):
 | **mysql-connector-python** | `8.2.0` | Database access (`DatabaseManager`) | ❓ No documented reason found (carried over from Fall 2025) |
 | **anthropic** (Claude SDK) | `>=0.21.0` (no upper limit; we pinned it to `<1`, see the current-build section above) | Every LLM call (see §4) | See §4 |
 | **python-dotenv** | `1.0.0` | Loads `backend/.env` | — |
-| **requests** / **httpx** | `2.31.0` / `>=0.25.0` | `requests` calls the Modal endpoint (code switched off). `httpx` is needed by the anthropic SDK | Commit `57d0f1a`: "Updated anthropic and httpx package versions". ❓ No reason stated |
+| **requests** / **httpx** | `2.31.0` / `>=0.25.0` | `requests` calls the Modal endpoint (code switched off). `httpx` is needed by the anthropic SDK | Commit `462350b`: "Updated anthropic and httpx package versions". ❓ No reason stated |
 
 **Used in the repo but NOT in `backend/requirements.txt`:**
 - `pandas`, `openpyxl`, `pymysql`: used by the database scripts. They're now declared in their own [`src/database/requirements.txt`](../src/database/requirements.txt) (see §3b).
-- `modal`, `groq`, `jsonlines`: used by the fine-tuning and training-data scripts. They were in the Mar 11 `requirements.txt` (commit `ffcd4e8`) and later dropped.
+- `modal`, `groq`, `jsonlines`: used by the fine-tuning and training-data scripts. They were in the Mar 11 `requirements.txt` (commit `98a0c9f`) and later dropped.
 
-**Removed since the Spring 2026 mid-term:** LangChain (`langchain==1.2.10`) and Google Gemini (`google-genai`, `langchain-google-genai`) were in the first FastAPI version (commit `ffcd4e8`, Mar 11) and are gone now. Dropping LangChain agents is explained: "Due to Langchain v1.2.10 compatibility issues, current approach is manual orchestration" (mid-term p.6, p.8).
+**Removed since the Spring 2026 mid-term:** LangChain (`langchain==1.2.10`) and Google Gemini (`google-genai`, `langchain-google-genai`) were in the first FastAPI version (commit `98a0c9f`, Mar 11) and are gone now. Dropping LangChain agents is explained: "Due to Langchain v1.2.10 compatibility issues, current approach is manual orchestration" (mid-term p.6, p.8).
 
 ---
 
@@ -180,9 +180,9 @@ Revive this path only after fixing the templates (2) and the prompt mismatch (3)
 
 | Technology | When | Source |
 |---|---|---|
-| Google Gemini (2.5-flash / 2.0-flash / 2.5-pro) | Fall 2025, and Spring until about Mar 13 | Fall 2025 code; commit `ffcd4e8` |
-| OpenRouter (as the SQL checker) | Mar 13 – Apr 13, 2026 | commits `f2dbd2c`, `eb0c669` |
-| LangChain | Until about Mar 13, 2026 | commit `ffcd4e8`; mid-term p.6 |
+| Google Gemini (2.5-flash / 2.0-flash / 2.5-pro) | Fall 2025, and Spring until about Mar 13 | Fall 2025 code; commit `98a0c9f` |
+| OpenRouter (as the SQL checker) | Mar 13 – Apr 13, 2026 | commits `e85089c`, `9ebfeb1` |
+| LangChain | Until about Mar 13, 2026 | commit `98a0c9f`; mid-term p.6 |
 | Gemma 2-2B fine-tune | Around Feb 2026 (mid-term only) | mid-term p.8. Not in the repo |
 
 ---

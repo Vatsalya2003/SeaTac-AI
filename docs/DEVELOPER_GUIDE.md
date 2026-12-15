@@ -5,7 +5,7 @@
 > How to run the project, how a question travels through the code, what works and what doesn't, and the known bugs.
 > Related docs: [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) (background) · [TECH_STACK.md](TECH_STACK.md) (versions and reasons) · [DB_SCHEMA.md](DB_SCHEMA.md) (tables and data traps) · [SETUP_GUIDE.md](SETUP_GUIDE.md) (run it locally)
 >
-> First written from a read of commit `111fd5a` (2026-09-29, coverage completed 2026-10-01) and updated for the final system in December 2026. For setup, follow [SETUP_GUIDE.md](SETUP_GUIDE.md), which was run end to end. **§4 (status) and §6 (known issues) were written about the chatbot we inherited**, which is now **legacy mode** (`QUERY_MODE=legacy`); issues fixed since are marked ✅. The current limitations are in [HANDOFF.md](../HANDOFF.md).
+> First written from a read of commit `edbe963` (2026-09-29, coverage completed 2026-10-01) and updated for the final system in December 2026. For setup, follow [SETUP_GUIDE.md](SETUP_GUIDE.md), which was run end to end. **§4 (status) and §6 (known issues) were written about the chatbot we inherited**, which is now **legacy mode** (`QUERY_MODE=legacy`); issues fixed since are marked ✅. The current limitations are in [HANDOFF.md](../HANDOFF.md).
 >
 > **How the repo was reviewed:**
 > - **Read in full:** all source files (backend, Modal and training scripts, every non-`ui/` frontend component, the DB scripts, the config and deploy files) and all docs.
@@ -153,7 +153,7 @@ python db_manager.py test | import-excel | fix-nulls | verify
 ```
 
 ⚠️ **`import-excel` is broken as committed.**
-- Jo's change (commit `7feb7e9`, Mar 24) makes it read sheets named **`flights`** and **`assignments`** from `data/field_mapping.xlsx`. That file had only one sheet, `Sheet1`.
+- Jo's change (commit `04400f7`, Mar 24) makes it read sheets named **`flights`** and **`assignments`** from `data/field_mapping.xlsx`. That file had only one sheet, `Sheet1`.
 - The expected sheets exist in `OLD Data/technical/aerobahn_thematic_tables.xlsx` (in the team's OLD Data folder; not in this repo), so ⚠️ that's probably the file Jo used locally. This is unverified; the script also needs VDGS columns we haven't checked.
 - Also, **`import-excel` empties all three tables first** (`TRUNCATE`).
 
@@ -259,7 +259,7 @@ The current system is **templates mode**: it queries the `seatac` views as `seat
 
 ### The legacy chatbot path (QUERY_MODE unset)
 
-This traces the **legacy** path (`app_optimized.py` with `QUERY_MODE` unset), the chatbot we inherited. Line numbers are for commit `111fd5a`.
+This traces the **legacy** path (`app_optimized.py` with `QUERY_MODE` unset), the chatbot we inherited. Line numbers are for commit `edbe963`.
 
 ```
 User types ─► App.tsx ─► api/query.ts ─POST /api/query─► handle_query
