@@ -86,6 +86,7 @@ SeaTac-AI/
 │   ├── PROJECT_SUMMARY.md    Background and history
 │   ├── seatac_schema.sql     Structure-only schema export (no data), for ER diagram tools
 │   ├── diagrams/             Database diagrams (seatac, AIplane_v2)
+│   ├── validation/           The team’s answer key for the 10 questions, and the baseline test summary
 │   ├── PROPOSAL_FACT_CHECK.md  Fact check of the project plan (October 2026)
 │   ├── SeaTac-AI_Project_Plan_V3.pdf
 │   └── legacy/               The previous cohorts’ versions: old setup steps, schema doc, READMEs, query examples, setup.sh
@@ -194,6 +195,11 @@ src/backend/venv/bin/python scripts/run_benchmark.py --url http://127.0.0.1:8000
 ```
 
 It writes each response, a per-case results file and `summary.txt` to `--out`, and exits with 0 only if every answer matched. Our result on 2026-12-09, with the same checks: **60 of 60 answers matched over 3 runs**, identical in every run. Gemini picked the question 27 times, all correctly, before hitting its free-tier limit (20 requests a day per model); the keyword match picked the other 33.
+
+**Answer key and baseline:**
+- [`docs/validation/TEN_GROUND_TRUTH_ANSWERS.md`](docs/validation/TEN_GROUND_TRUTH_ANSWERS.md): the team’s hand-calculated answers to the 10 questions. The expected values in the tests and the benchmark come from it.
+- [`docs/validation/Baseline_Test_Summary.pdf`](docs/validation/Baseline_Test_Summary.pdf): the previous cohort’s chatbot (legacy mode) on the 20 test wordings.
+  October 22 snapshot of the baseline run; the items marked Pending or Not yet run were completed later. See the [Dec 9 benchmark](#reproduce-our-results).
 
 ## Data
 

@@ -190,7 +190,7 @@ The AI only decides which of the Port's 10 questions you asked (1 AI call per qu
 | What is the average runway occupancy time for arrivals and departures? | arrivals 25.69 s (521), departures 76.50 s (532) |
 | How many takeoffs and landings did each runway have? | 34R busiest: 512 take-offs + 23 landings, 1 missed approach on 34L |
 
-All 10 questions and their expected numbers are in the comments of [`src/database/sql/question_queries.sql`](../src/database/sql/question_queries.sql) and in [`src/backend/tests/test_templates.py`](../src/backend/tests/test_templates.py). For Q7 and Q10 the team rules from 2026-11-14 apply ([STAGE2_CHANGES.md §4](STAGE2_CHANGES.md#4-decisions-we-made-and-why)).
+All 10 questions and their expected numbers are in the team's hand-calculated answer key, [`docs/validation/TEN_GROUND_TRUTH_ANSWERS.md`](validation/TEN_GROUND_TRUTH_ANSWERS.md), and in the comments of [`src/database/sql/question_queries.sql`](../src/database/sql/question_queries.sql) and in [`src/backend/tests/test_templates.py`](../src/backend/tests/test_templates.py). For Q7 and Q10 the team rules from 2026-11-14 apply ([STAGE2_CHANGES.md §4](STAGE2_CHANGES.md#4-decisions-we-made-and-why)).
 
 **Other questions** fall back to views mode: the AI writes SQL on the `seatac` views, the backend checks it before it runs, and the answer is labelled **AI-generated, not yet verified**. Every answer is for 2025-08-08, the one day in the export (see [HANDOFF.md](../HANDOFF.md)).
 
@@ -243,6 +243,8 @@ Legacy mode runs the **previous cohort's chatbot**, kept unchanged as the "befor
 
    `PYTHONUNBUFFERED=1` makes the printed SQL reach the log straight away. The `logs/` folder is git-ignored.
 3. For the baseline test, type each question **exactly** as written in the test spreadsheet, including the ones the old chatbot gets wrong ("Can you…", "Explain…", questions with numbers): those failures are what is being measured. Its known issues are in [DEVELOPER_GUIDE.md §6](DEVELOPER_GUIDE.md#6-known-issues).
+
+**The team's baseline results:** [`docs/validation/Baseline_Test_Summary.pdf`](validation/Baseline_Test_Summary.pdf). October 22 snapshot of the baseline run; the items marked Pending or Not yet run were completed later. See the [Dec 9 benchmark](../README.md#reproduce-our-results).
 
 **Reading the log:** each question appears after `📥 Query:`, and the SQL it ran after `📋 EXECUTING SQL`. `FALLBACK: Pre-built SQL` or `SQL generation error` means the AI call failed and a fallback answered.
 
