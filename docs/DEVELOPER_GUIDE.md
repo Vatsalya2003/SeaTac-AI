@@ -39,7 +39,6 @@ SeaTac-AI/
     │   ├── .env.example               Template for src/backend/.env (copy it; never commit .env)
     │   ├── app.py                     Older server (v7.4): Modal CodeLlama writes SQL, Claude checks it
     │   ├── requirements.txt           Backend Python packages
-    │   ├── Procfile, railway.json     Railway deployment (runs app_optimized)
     │   ├── app.spec                   Stale PyInstaller file from Fall 2025
     │   ├── modal_finetune.py          Fine-tunes CodeLlama-7B on Modal
     │   ├── modal_serve.py             Serves the fine-tuned model on Modal
@@ -70,7 +69,7 @@ SeaTac-AI/
 
 ### Two backend files: which one is real?
 
-**`app_optimized.py` is the one that runs**, both locally (if you follow this guide) and on Railway (`Procfile`). It's about 90% a copy of `app.py`. The differences:
+**`app_optimized.py` is the one that runs**, locally (if you follow this guide) and on Railway while that deployment was live (its `Procfile` and `railway.json` were removed in December 2026). It's about 90% a copy of `app.py`. The differences:
 
 | | `app.py` (v7.4, last changed Apr 13) | `app_optimized.py` (v8.0, May 4) |
 |---|---|---|

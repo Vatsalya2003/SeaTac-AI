@@ -72,7 +72,7 @@ How a request moves through this is explained step by step in [DEVELOPER_GUIDE.m
 
 ## 2. Backend (`backend/`)
 
-The **live** server is [`backend/app_optimized.py`](../src/backend/app_optimized.py) (v8.0), started by [`Procfile`](../src/backend/Procfile) and [`railway.json`](../src/backend/railway.json). [`backend/app.py`](../src/backend/app.py) (v7.4) is an older version that uses the Modal model plus the Claude checker. Why there are two files is covered in [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md#two-backend-files-which-one-is-real).
+The **live** server is [`backend/app_optimized.py`](../src/backend/app_optimized.py) (v8.0), started with `uvicorn app_optimized:app --host 127.0.0.1 --port 8000` ([SETUP_GUIDE.md](SETUP_GUIDE.md) Step 5). Railway's `Procfile` and `railway.json` were removed in December 2026. [`backend/app.py`](../src/backend/app.py) (v7.4) is an older version that uses the Modal model plus the Claude checker. Why there are two files is covered in [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md#two-backend-files-which-one-is-real).
 
 From [`backend/requirements.txt`](../src/backend/requirements.txt):
 
@@ -201,7 +201,7 @@ Revive this path only after fixing the templates (2) and the prompt mismatch (3)
 
 | Technology | What for | Why chosen |
 |---|---|---|
-| **Railway** (Nixpacks builder) | **Offline; don't redeploy as is.** Hosted the backend: `uvicorn app_optimized:app --host 0.0.0.0 --port $PORT`, restart on failure up to 10 times ([`railway.json`](../src/backend/railway.json)). Railway needs `0.0.0.0`, which makes the API public, and the API has no login: add one before any redeploy. ⚠️ The frontend is probably also on Railway (the `serve` script, and the README's `*.up.railway.app` link) | ❓ No documented reason found |
+| **Railway** (Nixpacks builder) | **Offline; its config (`Procfile`, `railway.json`) was removed in December 2026.** Hosted the backend: `uvicorn app_optimized:app --host 0.0.0.0 --port $PORT`, restart on failure up to 10 times. Railway needs `0.0.0.0`, which makes the API public, and the API has no login: add one before any redeploy. The frontend was probably on Railway too (the `serve` script, and the old README's `*.up.railway.app` link) | ❓ No documented reason found |
 | **Modal** | GPU fine-tuning and serving for CodeLlama (switched off) | Cheap GPU time: "Cost: $0.35 (Modal free credits)" (mid-term p.8) |
 | **PyInstaller** spec ([`backend/app.spec`](../src/backend/app.spec)) | Stale. It's the Fall 2025 file and still references `google.generativeai` | — |
 | CI/CD, tests, linting | Backend and database tests with pytest (see [SETUP_GUIDE.md](SETUP_GUIDE.md) Step 8). **No CI, no linting, no frontend tests** | — |
