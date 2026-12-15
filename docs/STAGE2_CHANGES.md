@@ -97,8 +97,8 @@ The SQL file and the chatbot use the same rules and pass all 31 checks (the grou
 
 | # | Item | What to do | Who |
 |---|---|---|---|
-| 1 | **`TEN_GROUND_TRUTH_ANSWERS.md` still lists the old Q7 and Q10 numbers** (1,055, B_28 513, B_15 226, B 1,037; 19:00 = 57) | Update the file to the team rules (1,053, B_28 512, B_15 224, B 1,032; 19:00 = 58, 1,060 operations), so it agrees with `metric_rules.yaml`, the chatbot and the tests | Ground-truth owner (Vatsalya / team) |
-| 2 | **Q7's 1,053 needs an independent hand check** | Count from the Excel file by hand (or pandas) under the new rule. The test numbers came from the team's review of the SQL, not from an independent calculation | Anyone with the Excel file |
+| 1 | ✅ **Done:** the file was updated on 2026-11-18 and is now [`docs/validation/TEN_GROUND_TRUTH_ANSWERS.md`](validation/TEN_GROUND_TRUTH_ANSWERS.md). Was: **`TEN_GROUND_TRUTH_ANSWERS.md` still lists the old Q7 and Q10 numbers** (1,055, B_28 513, B_15 226, B 1,037; 19:00 = 57) | Update the file to the team rules (1,053, B_28 512, B_15 224, B 1,032; 19:00 = 58, 1,060 operations), so it agrees with `metric_rules.yaml`, the chatbot and the tests | Ground-truth owner (Vatsalya / team) |
+| 2 | ✅ **Done:** the updated answer key (2026-11-18) says Q7 = 1,053 was independently verified from the Excel export. Was: **Q7's 1,053 needs an independent hand check** | Count from the Excel file by hand (or pandas) under the new rule. The test numbers came from the team's review of the SQL, not from an independent calculation | Anyone with the Excel file |
 | 3 | Q3 and Q7 are **provisional** (hatched-area mapping, taxiway proxy time) | Keep the "provisional" notes in the answers until the Port confirms | Port confirmation |
 
 To go back to the old ground-truth rules, change one filter (Q7) or one view (Q10) in `templates.py` and `question_queries.sql`, and the expected numbers in `test_templates.py`. The old SQL is described in the comments of `question_queries.sql`.
@@ -122,7 +122,7 @@ The Stage 2 guide was written on macOS. On Windows:
 
 ## 9. What's next
 
-- [ ] **Update `TEN_GROUND_TRUTH_ANSWERS.md`** for the Q7 and Q10 team rules, and **hand-check Q7 = 1,053** from the Excel file (§6).
+- [x] **Update `TEN_GROUND_TRUTH_ANSWERS.md`** for the Q7 and Q10 team rules, and **hand-check Q7 = 1,053** from the Excel file (§6). Done 2026-11-18: the file says both were independently verified from the Excel export; it is now [`docs/validation/TEN_GROUND_TRUTH_ANSWERS.md`](validation/TEN_GROUND_TRUTH_ANSWERS.md).
 - [ ] **Review `templates.py`**, especially the Q3 and Q7 provisional rules.
 - [ ] **Commit and push** `stage2-templates` in small commits, then open a pull request into **`backend-views`** (not `main`).
   - Before committing, run `git status` and check that `.env`, logs and the Excel file are not listed.

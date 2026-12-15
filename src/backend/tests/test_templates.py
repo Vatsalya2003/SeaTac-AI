@@ -2,7 +2,7 @@
 QUERY_MODE=templates (stage 2), without an AI API.
 
 The tested SQL for each of the Port's 10 questions runs on the real `seatac` database as the read-only user,
-and the results are compared with the team's hand-calculated ground truth (TEN_GROUND_TRUTH_ANSWERS.md,
+and the results are compared with the team's hand-calculated ground truth (docs/validation/TEN_GROUND_TRUTH_ANSWERS.md,
 reporting day 2025-08-08). The AI's only job in this mode, picking the question, is replaced by fake replies.
 Failure messages name the check, not the metric values (output rule in conftest.py).
 """

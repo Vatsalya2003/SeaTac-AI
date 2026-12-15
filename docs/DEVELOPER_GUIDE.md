@@ -229,7 +229,7 @@ PYTHONUTF8=1 python -m pytest -q
 | `test_views_mode.py` | Stage 1: the SQL checks, the read-only connection, the answer text written in code |
 | `test_cors.py` | Only the origins in `ALLOWED_ORIGINS` may call the API from a browser (default `http://localhost:3000`); others, including another port on the same machine, are rejected |
 | `test_startup_defaults.py` | With nothing set, the server starts in templates mode with Gemini; legacy mode and Claude only when set, and legacy mode prints a warning; an unknown `QUERY_MODE` stops the server |
-| `test_templates.py` | Stage 2: every Q1–Q10 number against `PRJ/TEN_GROUND_TRUTH_ANSWERS.md`; the same question gives the same SQL twice; values passed as `%s` parameters; invalid intents; another date gives "No data"; the answer layout; intent JSON validation; keyword routing for all 20 ground-truth phrasings; fallback to views mode labelled `ai_sql` |
+| `test_templates.py` | Stage 2: every Q1–Q10 number against the team's answer key, [`docs/validation/TEN_GROUND_TRUTH_ANSWERS.md`](validation/TEN_GROUND_TRUTH_ANSWERS.md); the same question gives the same SQL twice; values passed as `%s` parameters; invalid intents; another date gives "No data"; the answer layout; intent JSON validation; keyword routing for all 20 ground-truth phrasings; fallback to views mode labelled `ai_sql` |
 
 On Windows, `PYTHONUTF8=1` is required, otherwise `test_legacy_unchanged.py` fails decoding emoji in `git show` output. **When you change a template**, change `src/database/sql/question_queries.sql` the same way, and update the expected numbers in `test_templates.py` only from the ground-truth file, never from the SQL output.
 
