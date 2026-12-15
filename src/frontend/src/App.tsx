@@ -4,10 +4,9 @@ import { ChatSidebar, SIDEBAR_DEFAULT, clampSidebarWidth, isMobileLayout } from 
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
 import { ChatWelcome } from './components/ChatWelcome';
-import { LoginPage } from './components/LoginPage';
 import { ThemeToggle, useTheme } from './theme';
 import { AnswerDetails, type AnswerMetadata } from './components/AnswerDetails';
-import { LogOut, PanelLeftOpen } from 'lucide-react';
+import { PanelLeftOpen } from 'lucide-react';
 
 interface Message {
   id: string;
@@ -46,11 +45,8 @@ const chatTitle = (thread: ChatThread): string => {
   return text ? (text.length > 80 ? `${text.slice(0, 79)}…` : text) : 'New chat';
 };
 
+// No login: the app has no user accounts. Anyone who can open the page can ask questions (see HANDOFF.md).
 export default function App() {
-  // Login state
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [currentUser, setCurrentUser] = useState('');
-
   const { theme, toggleTheme } = useTheme();
 
   // Chat state
@@ -72,19 +68,8 @@ export default function App() {
   useEffect(() => { writeSetting(SIDEBAR_WIDTH_KEY, String(sidebarWidth)); }, [sidebarWidth]);
   useEffect(() => { writeSetting(SIDEBAR_COLLAPSED_KEY, isSidebarCollapsed ? '1' : '0'); }, [isSidebarCollapsed]);
 
-  // Check if already logged in
+  // Load saved chats
   useEffect(() => {
-    const savedUser = localStorage.getItem('aiport_user');
-    if (savedUser) {
-      setCurrentUser(savedUser);
-      setIsLoggedIn(true);
-    }
-  }, []);
-
-  // Load threads (only after login)
-  useEffect(() => {
-    if (!isLoggedIn) return;
-
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       try {
@@ -108,15 +93,15 @@ export default function App() {
       setThreads([initialThread]);
       setActiveChat(initialThread.id);
     }
-  }, [isLoggedIn]);
+  }, []);
 
   // Save threads
   useEffect(() => {
-    if (threads.length > 0 && isLoggedIn) {
+    if (threads.length > 0) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(threads));
       console.log('💾 Saved threads:', threads.length);
     }
-  }, [threads, isLoggedIn]);
+  }, [threads]);
 
   // Scrolling: a new question or the loading indicator scrolls to the bottom; a new answer scrolls to the
   // top of that answer, so the one-sentence answer and its badge are in view (long tables follow below).
@@ -131,29 +116,6 @@ export default function App() {
       bottomRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'end' });
     }
   }, [lastMessage?.id, isTyping]);
-
-  // Login check (demo accounts, no real auth). Returns true when the login worked.
-  const handleLogin = (username: string, password: string): boolean => {
-    if ((username === 'admin' && password === '***REMOVED***') || 
-        (username === 'guest' && password === '***REMOVED***')) {
-      setCurrentUser(username);
-      setIsLoggedIn(true);
-      localStorage.setItem('aiport_user', username);
-      return true;
-    }
-    return false;
-  };
-
-  const handleLogout = () => {
-    setIsLoggedIn(false);
-    setCurrentUser('');
-    localStorage.removeItem('aiport_user');
-  };
-
-  // Show login page
-  if (!isLoggedIn) {
-    return <LoginPage onLogin={handleLogin} themeToggle={<ThemeToggle theme={theme} onToggle={toggleTheme} />} />;
-  }
 
   // Get current messages
   const currentThread = threads.find(t => t.id === activeChat);
@@ -355,10 +317,6 @@ export default function App() {
           <h1 className="sea-topbar-title">SeaTac AI</h1>
           <div className="sea-topbar-user">
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
-            <span className="sea-topbar-name">Signed in as {currentUser}</span>
-            <button type="button" className="sea-btn sea-btn-ghost sea-logout" onClick={handleLogout}>
-              <LogOut aria-hidden="true" /> Log out
-            </button>
           </div>
         </header>
 

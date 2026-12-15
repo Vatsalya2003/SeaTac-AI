@@ -9,7 +9,7 @@
 
 ---
 
-## Current local build (Team 3, verified 2026-10-05)
+## Current local build (Team 2, verified 2026-10-05)
 
 These are the versions installed and running on our machine, including our uncommitted changes.
 
@@ -17,14 +17,14 @@ These are the versions installed and running on our machine, including our uncom
 |---|---|---|
 | Frontend | React + TypeScript + Vite, Chart.js, react-markdown | React 18.3.1 · TypeScript 5.9.3 · Vite 6.4.3 · Chart.js 4.5.1 · react-markdown 10.1.0 · Node 22 |
 | Backend | Python + FastAPI + Uvicorn + Pydantic | Python 3.12 · FastAPI 0.109.0 · Uvicorn 0.27.0 · Pydantic 2.13.5 |
-| Database | MySQL (driver: mysql-connector-python). Chatbot → `AIplane`; new Port data → `seatac` | MySQL 8.4.8 · connector 8.2.0 |
+| Database | MySQL (driver: mysql-connector-python). Chatbot → `seatac` views (templates and views modes); legacy mode → `AIplane_v2` | MySQL 8.4.8 · connector 8.2.0 |
 | Data loading | `src/database` scripts: pandas + openpyxl (read the export), PyMySQL (write), python-dotenv, PyYAML | pandas 3.0.6 · openpyxl 3.1.5 · PyMySQL 1.2.3 · python-dotenv 1.2.4 · PyYAML 6.0.3 (Python 3.12, own venv) |
-| AI, active | **Google Gemini** via `google-genai` (`LLM_PROVIDER=gemini`) | `gemini-3.6-flash` (default since 2026-10-21; `gemini-2.5-flash` was shut down by Google on 2026-10-16) · google-genai 2.29 |
+| AI, active | **Google Gemini** via `google-genai` (`LLM_PROVIDER=gemini`, the default since 2026-12) | `gemini-3.6-flash` (default since 2026-10-21; `gemini-2.5-flash` was shut down by Google on 2026-10-16) · google-genai 2.29 |
 | AI, available | Anthropic Claude via `anthropic` (set `LLM_PROVIDER=claude`; needs API credit) | `claude-sonnet-4-20250514` (deprecated model; see §4) · anthropic 0.125.0 |
 | AI, off | Fine-tuned CodeLlama-7B on Modal | not used |
 
 **Changes from the inherited repo** (all uncommitted):
-- **Gemini option added.** There's a `GeminiClient` adapter in `app_optimized.py` and `google-genai>=2.0` in `requirements.txt`. Claude stays the default.
+- **Gemini option added.** There's a `GeminiClient` adapter in `app_optimized.py` and `google-genai>=2.0` in `requirements.txt`. Claude stayed the default until December 2026; Gemini is the default now.
 - **`anthropic>=0.21.0,<1`:** version 1.x removed the `temperature` argument the code passes, so every Claude call failed silently.
 - **`pydantic>=2.12.5,<3`** (was `==2.6.0`): `google-genai` requires 2.12.5+. With the old pin, a fresh `pip install -r requirements.txt` fails. FastAPI 0.109 works with 2.13 (tested end to end).
 - **`.gitignore` added**, so `.env`, `venv/` and `node_modules/` aren't committed.
@@ -34,13 +34,16 @@ These are the versions installed and running on our machine, including our uncom
 ## Overview diagram
 
 ```
- Browser (React app)  ──HTTP POST /api/query──►  FastAPI backend  ──SQL──►  MySQL "AIplane"
-   frontend/                                     backend/app_optimized.py      database/data/AIplane.sql
-        ▲                                               │
-        └──────── JSON: answer + chart + table ─────────┤──► Anthropic Claude API (writes SQL, writes summary)
-                                                        │
-                                                        └╌╌► Modal: fine-tuned CodeLlama-7B (code present, switched OFF)
+ Browser (React app)  ──HTTP POST /api/query──►  FastAPI backend  ──SQL──►  MySQL "seatac" views
+   src/frontend/                                 src/backend/app_optimized.py  (read-only user seatac_reader)
+        ▲                                        on 127.0.0.1:8000
+        └──────── JSON: answer + chart + table ─────────┤──► Google Gemini (default) or Anthropic Claude:
+                                                        │    picks which of the 10 questions was asked;
+                                                        │    writes SQL only for other questions (views mode)
+                                                        └╌╌► Modal: fine-tuned CodeLlama-7B (old code, switched OFF)
 ```
+
+Legacy mode (`QUERY_MODE=legacy`, the inherited chatbot) queries `AIplane_v2` instead, and the AI writes all the SQL and the summary.
 
 How a request moves through this is explained step by step in [DEVELOPER_GUIDE.md → How a question flows](DEVELOPER_GUIDE.md#3-how-a-question-flows-through-the-system-end-to-end).
 
@@ -59,23 +62,23 @@ How a request moves through this is explained step by step in [DEVELOPER_GUIDE.m
 | **react-markdown + remark-gfm** | `^10.1.0`, `^4.0.1` | Renders the assistant's text as Markdown ([`ChatMessage.tsx`](../src/frontend/src/components/ChatMessage.tsx)) | ❓ No documented reason found |
 | **lucide-react** | `^0.487.0` | Icons | Came with the Figma Make/shadcn template |
 | **serve** | `^14.2.0` | `npm run serve` serves the built app on `$PORT` (used for the Railway deployment) | ❓ No documented reason found |
-| Browser `localStorage` | — | Stores chat history (key `aiport_chat_threads_v7_0_fixed`) and the "logged-in" user (`aiport_user`) | ❓ No documented reason found. Chats never leave the browser |
+| Browser `localStorage` | — | Stores chat history (key `aiport_chat_threads_v7_0_fixed`) and the sidebar settings. There is no login | ❓ No documented reason found. Chats never leave the browser |
 
 **Listed in `package.json` but not used by our code:** `react-chartjs-2`, `recharts` (only in the unused shadcn `ui/chart.tsx`), `highlight.js`, `rehype-highlight`, `react-hook-form`, `embla-carousel-react`, `cmdk`, `vaul`, `input-otp`, `react-day-picker` and others. These are leftovers from the template.
 
-**Other mismatches:** `@types/react ^19` is used with React 18; unlikely to matter, but noted. The frontend reads the backend address from **`VITE_API_URL`** ([`src/api/query.ts`](../src/frontend/src/api/query.ts)), while [`frontend/README.md`](../src/frontend/README.md) says `VITE_API_BASE_URL`. The code wins.
+**Other mismatches:** `@types/react ^19` is used with React 18; unlikely to matter, but noted. The frontend reads the backend address from **`VITE_API_URL`** ([`src/api/query.ts`](../src/frontend/src/api/query.ts)), while the old frontend README ([`docs/legacy/FRONTEND_README.md`](legacy/FRONTEND_README.md)) says `VITE_API_BASE_URL`. The code wins.
 
 ---
 
 ## 2. Backend (`backend/`)
 
-The **live** server is [`backend/app_optimized.py`](../src/backend/app_optimized.py) (v8.0), started by [`Procfile`](../src/backend/Procfile) and [`railway.json`](../src/backend/railway.json). [`backend/app.py`](../src/backend/app.py) (v7.4) is an older version that uses the Modal model plus the Claude checker. Why there are two files is covered in [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md#two-backend-files-which-one-is-real).
+The **live** server is [`backend/app_optimized.py`](../src/backend/app_optimized.py) (v8.0), started with `uvicorn app_optimized:app --host 127.0.0.1 --port 8000` ([SETUP_GUIDE.md](SETUP_GUIDE.md) Step 5). Railway's `Procfile` and `railway.json` were removed in December 2026. [`backend/app.py`](../src/backend/app.py) (v7.4) is an older version that uses the Modal model plus the Claude checker. Why there are two files is covered in [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md#two-backend-files-which-one-is-real).
 
 From [`backend/requirements.txt`](../src/backend/requirements.txt):
 
 | Technology | Version | What for | Why chosen |
 |---|---|---|---|
-| **Python** | ⚠️ 3.11 suggested | Language | [`setup.sh`](../src/backend/setup.sh) asks for 3.11+, and the Modal images use 3.11. The README says 3.8+ (probably stale) |
+| **Python** | ⚠️ 3.11 suggested | Language | [`setup.sh`](legacy/setup.sh) (previous cohort's, now in `docs/legacy/`) asks for 3.11+, and the Modal images use 3.11. The README says 3.8+ (probably stale) |
 | **FastAPI** | `0.109.0` | HTTP API: `/`, `/api/query`, `/api/health`, plus automatic docs at `/docs` | "Introduced Pydantic type validation and enhanced request modeling, improving LLM integration reliability" (mid-term PDF p.10; also p.6). It replaced Fall 2025's Flask |
 | **Uvicorn** | `0.27.0` (`[standard]`) | The server process that runs FastAPI | Standard choice for FastAPI. ❓ No specific reason documented |
 | **Pydantic** | `2.6.0` (we changed it to `>=2.12.5,<3`; see the current-build section above) | Request and response models (`QueryRequest`, `QueryResponse`, `HealthResponse`) | Same reason as FastAPI (mid-term p.10) |
@@ -101,7 +104,7 @@ From [`backend/requirements.txt`](../src/backend/requirements.txt):
 
 ### 3b. Data loading (`src/database/`)
 
-From [`src/database/requirements.txt`](../src/database/requirements.txt). Use a separate venv in `src/database/` (see [SETUP_GUIDE.md](SETUP_GUIDE.md#step-6-optional-load-the-ports-new-data-seatac)).
+From [`src/database/requirements.txt`](../src/database/requirements.txt). Use a separate venv in `src/database/` (see [SETUP_GUIDE.md](SETUP_GUIDE.md#step-4-load-the-ports-data-seatac-and-create-the-read-only-login)).
 
 | Library | Version (pin / installed) | Used by | What for | Why chosen |
 |---|---|---|---|---|
@@ -115,15 +118,17 @@ From [`src/database/requirements.txt`](../src/database/requirements.txt). Use a 
 
 ## 4. AI / model layer
 
-### What is live: Anthropic Claude (direct)
+### Legacy mode's AI: Anthropic Claude (direct), now optional
+
+> Since December 2026 the default is **Gemini** (`LLM_PROVIDER=gemini`) and the default mode is **templates**, where the AI only picks which of the 10 Port questions was asked and a tested query answers it (other questions fall back to views mode: the AI writes SQL, which is safety-checked). The rest of this section describes the inherited (legacy) chatbot, where the AI wrote the SQL. There is no live deployment.
 
 | Item | Value | Source |
 |---|---|---|
 | SDK | `anthropic >=0.21.0` | `requirements.txt` |
-| Default model (live server) | `claude-sonnet-4-20250514`, overridable with the `CLAUDE_MODEL` env var | [`app_optimized.py:59`](../src/backend/app_optimized.py) |
+| Default model (`LLM_PROVIDER=claude`) | `claude-sonnet-4-20250514`, overridable with the `CLAUDE_MODEL` env var | [`app_optimized.py:59`](../src/backend/app_optimized.py) |
 | Default model (older `app.py`) | `claude-3-5-sonnet-20240620` | [`app.py:53`](../src/backend/app.py) |
 | Model named in the README | "Claude 4.5 Haiku validation" | [`README.md`](../README.md). ⚠️ Doesn't match either code default; Railway may set `CLAUDE_MODEL`, which we can't see |
-| What Claude does in the live server | (1) writes SQL (temperature 0.1), (2) replies to greetings and small talk (temperature 0.7), (3) writes a 2–3 sentence "insight" from the **first 3 result rows** (temperature 0.4) | `DirectClaudeSQLGenerator`, `GreetingHandler`, `SeaTacAgent._generate_insights` |
+| What Claude did in the inherited server (legacy mode) | (1) writes SQL (temperature 0.1), (2) replies to greetings and small talk (temperature 0.7), (3) writes a 2–3 sentence "insight" from the **first 3 result rows** (temperature 0.4) | `DirectClaudeSQLGenerator`, `GreetingHandler`, `SeaTacAgent._generate_insights` |
 
 **Why Claude?**
 - v7.4 (Apr 13): Claude was brought in as the "big brother" SQL checker. It "replaces OpenRouter" for its "superior validation and correction capabilities" ([`app.py`](../src/backend/app.py) header docstring).
@@ -196,7 +201,7 @@ Revive this path only after fixing the templates (2) and the prompt mismatch (3)
 
 | Technology | What for | Why chosen |
 |---|---|---|
-| **Railway** (Nixpacks builder) | Hosts the backend: `uvicorn app_optimized:app --host 0.0.0.0 --port $PORT`, restart on failure up to 10 times ([`railway.json`](../src/backend/railway.json)). ⚠️ The frontend is probably also on Railway (the `serve` script, and the README's `*.up.railway.app` link) | ❓ No documented reason found |
+| **Railway** (Nixpacks builder) | **Offline; its config (`Procfile`, `railway.json`) was removed in December 2026.** Hosted the backend: `uvicorn app_optimized:app --host 0.0.0.0 --port $PORT`, restart on failure up to 10 times. Railway needs `0.0.0.0`, which makes the API public, and the API has no login: add one before any redeploy. The frontend was probably on Railway too (the `serve` script, and the old README's `*.up.railway.app` link) | ❓ No documented reason found |
 | **Modal** | GPU fine-tuning and serving for CodeLlama (switched off) | Cheap GPU time: "Cost: $0.35 (Modal free credits)" (mid-term p.8) |
 | **PyInstaller** spec ([`backend/app.spec`](../src/backend/app.spec)) | Stale. It's the Fall 2025 file and still references `google.generativeai` | — |
-| CI/CD, tests, linting | **None** in the repo | — |
+| CI/CD, tests, linting | Backend and database tests with pytest (see [SETUP_GUIDE.md](SETUP_GUIDE.md) Step 8). **No CI, no linting, no frontend tests** | — |

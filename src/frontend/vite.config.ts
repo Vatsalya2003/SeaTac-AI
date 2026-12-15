@@ -53,6 +53,9 @@ export default defineConfig({
     outDir: 'build',
   },
   server: {
+    // This machine only (loopback: 127.0.0.1 or ::1), never 0.0.0.0. It prints http://localhost:3000, the origin
+    // the backend allows by default (ALLOWED_ORIGINS). 127.0.0.1 would print http://127.0.0.1:3000 instead.
+    host: 'localhost',
     port: 3000,
     open: false,
   },

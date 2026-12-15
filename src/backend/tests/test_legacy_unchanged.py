@@ -1,10 +1,11 @@
 """
-Legacy mode (QUERY_MODE unset) must behave exactly as before views mode was added.
+Legacy mode (QUERY_MODE=legacy; it was the default before 2026-12) must behave exactly as before views mode was added.
 
 legacy_snapshot.py records greeting detection, hour-filter injection, SQL fixes, the schema prompt, the
 database settings, the SQL generator's prompts (fake AI client), prebuilt SQL, full process_query runs against
 the legacy database, /health and /. It runs twice, in separate processes: once with app_optimized.py from the
 commit before views mode was added, once with the current file. The two snapshots must be identical.
+Exception: /health's "status" and its two AI-provider fields changed on purpose (test_health.py checks them).
 No AI API is called. Set LEGACY_BASE to compare against a different commit.
 """
 import json

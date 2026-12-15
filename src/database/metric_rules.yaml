@@ -46,7 +46,7 @@ metrics:
     known_limits:
       - "End confirmed as actual in-block. Never use Actual Landing in place of wheels down (equivalence not confirmed by the Port)."
       - "Q8 uses the same interval with no grouping: one overall average across all eligible arrivals. Q1 gives the aircraft-type breakdown."
-      - "Long durations are valid and kept (e.g. QTA3199)."
+      - "Long durations are valid and kept (e.g. Flight B)."
 
   taxi_out:
     questions: [Q2, Q6]

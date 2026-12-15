@@ -39,13 +39,16 @@ app = FastAPI(
     version="7.4.0"
 )
 
-# CORS configuration
+# CORS: only the browser origins in ALLOWED_ORIGINS (comma-separated) may call the API; default: the dev frontend.
+# The frontend sends no cookies or auth headers, so credentials are not allowed. Same as app_optimized.py.
+ALLOWED_ORIGINS = [o.strip().rstrip('/') for o in (os.getenv('ALLOWED_ORIGINS') or 'http://localhost:3000').split(',')
+                   if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 # Configuration
@@ -1750,9 +1753,9 @@ async def startup_event():
     print("   ✓ Output format classification")
     print("   ✓ Zero bad queries reach MySQL")
     
-    print("\n🚀 Server starting on http://0.0.0.0:8000")
+    print("\n🚀 Server starting on http://127.0.0.1:8000")
     print("=" * 80 + "\n")
 
 
 if __name__ == '__main__':
-    uvicorn.run("app:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=True)  # this machine only

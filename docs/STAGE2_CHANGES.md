@@ -1,7 +1,7 @@
 # Stage 2 (templates mode): what changed, why, and what's next
 
 > Branch `stage2-templates` (from `backend-views`). Built and tested 2026-11-13/14 on Windows 10.
-> How to run it: [SETUP_GUIDE.md, Step 8](SETUP_GUIDE.md#step-8-templates-mode-stage-2-tested-answers-for-the-ports-10-questions). How the code works: [DEVELOPER_GUIDE.md §3](DEVELOPER_GUIDE.md#the-templates-mode-path-query_modetemplates-stage-2).
+> How to run it: [SETUP_GUIDE.md, Step 8](SETUP_GUIDE.md#step-5-start-the-backend). How the code works: [DEVELOPER_GUIDE.md §3](DEVELOPER_GUIDE.md#the-templates-mode-path-query_modetemplates-stage-2).
 
 ## 1. In one minute
 
@@ -18,7 +18,7 @@
 - The same question always gives the same SQL and the same answer.
 - Each question uses at most 1 AI call. If Gemini is down or over its limit, a keyword match picks the question instead.
 - Questions outside the 10 still work: they fall back to Stage 1 (views mode).
-- **174 backend tests pass.** Legacy mode and views mode are unchanged.
+- **174 backend tests pass** (on 2026-11-14; 203 today, see [SETUP_GUIDE.md](SETUP_GUIDE.md) Step 8). Legacy mode and views mode are unchanged.
 
 ## 2. What changed, file by file
 
@@ -97,8 +97,8 @@ The SQL file and the chatbot use the same rules and pass all 31 checks (the grou
 
 | # | Item | What to do | Who |
 |---|---|---|---|
-| 1 | **`TEN_GROUND_TRUTH_ANSWERS.md` still lists the old Q7 and Q10 numbers** (1,055, B_28 513, B_15 226, B 1,037; 19:00 = 57) | Update the file to the team rules (1,053, B_28 512, B_15 224, B 1,032; 19:00 = 58, 1,060 operations), so it agrees with `metric_rules.yaml`, the chatbot and the tests | Ground-truth owner (Vatsalya / team) |
-| 2 | **Q7's 1,053 needs an independent hand check** | Count from the Excel file by hand (or pandas) under the new rule. The test numbers came from the team's review of the SQL, not from an independent calculation | Anyone with the Excel file |
+| 1 | ✅ **Done:** the file was updated on 2026-11-18 and is now [`docs/validation/TEN_GROUND_TRUTH_ANSWERS.md`](validation/TEN_GROUND_TRUTH_ANSWERS.md). Was: **`TEN_GROUND_TRUTH_ANSWERS.md` still lists the old Q7 and Q10 numbers** (1,055, B_28 513, B_15 226, B 1,037; 19:00 = 57) | Update the file to the team rules (1,053, B_28 512, B_15 224, B 1,032; 19:00 = 58, 1,060 operations), so it agrees with `metric_rules.yaml`, the chatbot and the tests | Ground-truth owner (Vatsalya / team) |
+| 2 | ✅ **Done:** the updated answer key (2026-11-18) says Q7 = 1,053 was independently verified from the Excel export. Was: **Q7's 1,053 needs an independent hand check** | Count from the Excel file by hand (or pandas) under the new rule. The test numbers came from the team's review of the SQL, not from an independent calculation | Anyone with the Excel file |
 | 3 | Q3 and Q7 are **provisional** (hatched-area mapping, taxiway proxy time) | Keep the "provisional" notes in the answers until the Port confirms | Port confirmation |
 
 To go back to the old ground-truth rules, change one filter (Q7) or one view (Q10) in `templates.py` and `question_queries.sql`, and the expected numbers in `test_templates.py`. The old SQL is described in the comments of `question_queries.sql`.
@@ -108,8 +108,8 @@ To go back to the old ground-truth rules, change one filter (Q7) or one view (Q1
 The Stage 2 guide was written on macOS. On Windows:
 
 - Run backend pytest with **`PYTHONUTF8=1`**. Otherwise `test_legacy_unchanged.py` fails decoding emoji in `git show` output.
-- **Don't put `QUERY_MODE` in `.env`.** `load_dotenv()` puts it back during the legacy test, and 5 tests fail. Set it on the command line when you start the server.
-- With both fixes: database tests show 99 passed and 1 skipped; backend tests show 174 passed.
+- ~~**Don't put `QUERY_MODE` in `.env`.**~~ Fixed since: the legacy test now sets `QUERY_MODE` itself, so it can go in `.env`.
+- With both fixes: database tests show 99 passed and 1 skipped; backend tests show 174 passed (203 today).
 
 ## 8. Rules we kept
 
@@ -122,7 +122,7 @@ The Stage 2 guide was written on macOS. On Windows:
 
 ## 9. What's next
 
-- [ ] **Update `TEN_GROUND_TRUTH_ANSWERS.md`** for the Q7 and Q10 team rules, and **hand-check Q7 = 1,053** from the Excel file (§6).
+- [x] **Update `TEN_GROUND_TRUTH_ANSWERS.md`** for the Q7 and Q10 team rules, and **hand-check Q7 = 1,053** from the Excel file (§6). Done 2026-11-18: the file says both were independently verified from the Excel export; it is now [`docs/validation/TEN_GROUND_TRUTH_ANSWERS.md`](validation/TEN_GROUND_TRUTH_ANSWERS.md).
 - [ ] **Review `templates.py`**, especially the Q3 and Q7 provisional rules.
 - [ ] **Commit and push** `stage2-templates` in small commits, then open a pull request into **`backend-views`** (not `main`).
   - Before committing, run `git status` and check that `.env`, logs and the Excel file are not listed.

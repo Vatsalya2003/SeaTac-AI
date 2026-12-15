@@ -2,7 +2,7 @@
 -- Used two ways: templates mode runs the same logic from src/backend/templates.py (keep the two in step),
 -- and views mode loads these SELECTs as examples for the AI prompt (src/backend/views_mode.py).
 -- views_mode strips every comment before the prompt is built: the expected values below never reach the AI.
--- Checked against PRJ/TEN_GROUND_TRUTH_ANSWERS.md. The combined tables for questions 6 and 9 come from a
+-- Checked against docs/validation/TEN_GROUND_TRUTH_ANSWERS.md. The combined tables for questions 6 and 9 come from a
 -- teammate's review.
 -- 2026-11-14 (see docs/STAGE2_CHANGES.md): Q7 = 1,053 and Q10 19:00 = 58, which differ from the older
 -- ground-truth assumptions (1,055 and 57) noted under each one.

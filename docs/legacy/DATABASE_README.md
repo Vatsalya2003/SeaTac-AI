@@ -1,5 +1,7 @@
 # Database - Airfield Data Intelligence
 
+> **Legacy, kept for reference.** This is the previous cohorts' database README, moved here from `src/database/README.md` on 2026-12-09. It describes the old `AIplane` database (the 725-flight sample), which only legacy mode uses. The current system uses the `seatac` database: start with [DB_GUIDE.md](../DB_GUIDE.md). Paths below are relative to `src/database/`. `AIplane.sql` and `field_mapping.xlsx` were removed from the repo in December 2026 (they held Port flight records), so the import steps below no longer work from a clone; only their layouts are kept, in `src/database/data/AIplane_schema.sql` and `field_mapping_columns.csv`.
+
 MySQL database for Seattle-Tacoma International Airport flight operations data.
 
 ## Overview
@@ -96,7 +98,7 @@ Individual flight records.
 | Column | Type | Description |
 |--------|------|-------------|
 | `id` | INT PK | Auto-increment ID |
-| `call_sign` | VARCHAR(20) | Flight identifier (QTA328) |
+| `call_sign` | VARCHAR(20) | Flight identifier (Flight X) |
 | `aircraft_type` | VARCHAR(20) FK | Links to aircraft_type |
 | `flight_number` | VARCHAR(20) | Flight number |
 | `operation` | ENUM | DEPARTURE or ARRIVAL |
@@ -176,7 +178,7 @@ export DB_PASSWORD=your_password
 
 ## Documentation
 
-- [INSTALL.md](INSTALL.md) - Complete installation and import guide
+- [DATABASE_INSTALL.md](DATABASE_INSTALL.md) - Complete installation and import guide
 - [Schema ERD](https://lucid.app/lucidchart/6121bb49-c697-4003-b0b7-ea7448717f1f/) - Visual diagram
 
 ## Requirements

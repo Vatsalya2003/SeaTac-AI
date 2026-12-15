@@ -1,6 +1,6 @@
 # SeaTac AI database guide (`seatac`)
 
-**For:** team members working on or using the new database **Branch:** `test_1` · **Status:** built, checked and tested (99 tests pass, 1 intentional skip) **Related docs in the repo:** [DB_SCHEMA.md](DB_SCHEMA.md) (full column list), [DATA_CHANGES.md](DATA_CHANGES.md) (old vs new data), [CLIENT_CONFIRMED_RULES.md](CLIENT_CONFIRMED_RULES.md) (the Port’s rules), [SETUP_GUIDE.md](SETUP_GUIDE.md) (setup), [DEVELOPER_GUIDE.md §2.8](DEVELOPER_GUIDE.md#28-testing) (tests)
+**For:** anyone working on or using the new database · **Branch:** `main` · **Status:** built, checked and tested (99 tests pass, 1 intentional skip) **Related docs in the repo:** [DB_SCHEMA.md](DB_SCHEMA.md) (full column list), [DATA_CHANGES.md](DATA_CHANGES.md) (old vs new data), [CLIENT_CONFIRMED_RULES.md](CLIENT_CONFIRMED_RULES.md) (the Port’s rules), [SETUP_GUIDE.md](SETUP_GUIDE.md) (setup), [DEVELOPER_GUIDE.md §2.8](DEVELOPER_GUIDE.md#28-testing) (tests)
 
 ---
 
@@ -17,7 +17,7 @@ The chatbot will only query these views. It never writes joins or guesses formul
 ## 2. Quick start
 
 ```bash
-git fetch && git checkout test_1
+git pull            # on main
 cd src/database
 python3.12 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
@@ -204,7 +204,7 @@ From `docs/CLIENT_CONFIRMED_RULES.md`, confirmed by the Port:
 
 ## 8. One flight, all the way through
 
-**Arrival QTA409** (B39M from ORD, runway 16R, gate `Gate_N10`). Another arrival also uses call sign QTA409, which is why call signs are never a key:
+**Arrival Flight T** (B39M from ORD, runway 16R, gate `Gate_N10`). Another arrival uses the same call sign as Flight T, which is why call signs are never a key:
 
 1. **Excel:** 585 columns about this flight.
 2. **`flights`:** `wheels_down` 00:01:27, `runway_exit` 00:01:46, `actual_in_block` 00:16:54. Its departure time from Chicago is NULL here.
@@ -243,7 +243,7 @@ This gives the same question the same SQL and the same numbers every time. The c
 | Q4 ignores Clear Active | The Port’s instruction; our values are shorter than the export’s on purpose |
 | Q2 uses the Aerobahn off-block time | Confirmed by the Port; differs from the export’s AODB-based taxi-out by about 6 minutes |
 | Keep `Aircraft Type (FAA)` | The AODB type is empty for 238 legs; the Port’s FAA/SWIM rule is about events |
-| No upper cutoff on durations | The Port says to keep long valid durations (e.g. QTA3199, 99 minutes) |
+| No upper cutoff on durations | The Port says to keep long valid durations (e.g. Flight B, 99 minutes) |
 | `operation` limited to 3 values by a CHECK constraint | The loader fails loudly if a future export has a new or misspelled value |
 | `aircraft_type_group` shows `Unknown` for a missing type | Q1 shows an honest Unknown group instead of a blank one; `aircraft_type` itself stays NULL |
 | Selection timestamps not indexed yet | The slowest view takes 37 ms on 1,061 rows; revisit with live data |
@@ -284,7 +284,7 @@ Run `pytest -q` from `src/database`. The current result is **99 passed, 1 skippe
 | Structure | Keys, foreign keys, NOT NULL, the `operation` CHECK, indexes |
 | Integrity | Counts match Excel, unique key, every row has a raw row, the Seattle-side rule, times identical to Excel |
 | Rules | Every view matches an independent pandas recalculation from the Excel file, flight by flight |
-| Edge cases | Midnight crossings, missing times, QTA3199, the missed approach, the leg with no runway (out of Q9, in Q10), the shared ID, Unknown groups, “No data”, ties, on-the-hour events, the 76-second example |
+| Edge cases | Midnight crossings, missing times, Flight B, the missed approach, the leg with no runway (out of Q9, in Q10), the shared ID, Unknown groups, “No data”, ties, on-the-hour events, the 76-second example |
 | Reproducibility and determinism | Rebuilding gives identical tables; each view returns identical rows twice |
 | Speed | Every view under 500 ms (slowest 37 ms) |
 | Security | `seatac_reader` can read the views only, and can’t change anything |
@@ -301,15 +301,15 @@ The tests rebuild `seatac` (never `AIplane` or `AIplane_v2`), and need `SEATAC_R
 - **Never commit** the Excel file, any database dump, `.env` or logs.
 - **Don’t print metric averages or final answers** in scripts or messages. The Validation team calculates expected answers independently.
 - **Don’t change `AIplane` or `AIplane_v2`.**
-- **Follow the Port’s rules exactly.** If a rule is unclear, ask in the team chat before guessing.
+- **Follow the Port’s rules exactly.** If a rule is unclear, ask the Port before guessing, and record the answer in `CLIENT_CONFIRMED_RULES.md`.
 
 ### Workflow
 
-1. Pull `test_1` and create your own branch, e.g. `db-views-q5`.
+1. Pull `main` and create your own branch, e.g. `db-views-q5`.
 2. Make small changes and small commits.
 3. Rebuild and check: `python load_aerobahn.py --file …`, then `python check_seatac.py` and `pytest -q`.
 4. Update the docs in the same change (`DB_SCHEMA.md`, `metric_rules.yaml` and this guide if needed).
-5. Open a pull request into `test_1` and ask a teammate to review.
+5. Open a pull request into `main` and ask a teammate to review.
 
 ### Checklist for changing or adding a view
 

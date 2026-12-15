@@ -20,6 +20,8 @@ src_dir, out_file = sys.argv[1], sys.argv[2]
 load_dotenv(BACKEND_DIR / ".env")  # same settings for both copies; variables already set are kept
 os.environ["QUERY_MODE"] = "legacy"  # set, not removed: app_optimized calls load_dotenv() again,
                                      # which would bring back a QUERY_MODE from .env
+os.environ.setdefault("LLM_PROVIDER", "gemini")  # its default changed from claude to gemini on purpose (2026-12);
+                                                 # pinned so both copies use the same provider
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["CLAUDE_API_KEY"] = ""
 sys.path.insert(0, src_dir)
@@ -93,7 +95,11 @@ for i, sql in enumerate(SQLS + [None]):
     for q in QUESTIONS[6:12]:
         runs[f"{i}|{q}"] = asyncio.run(app.SeaTacAgent(FakeGenerator(sql), None, db).process_query(q))
 snap["process_query"] = runs
-snap["health"] = asyncio.run(app.health_check()).model_dump()
+# /api/health changed on purpose (2026-12): "status" is "degraded" without an AI key or database, and two
+# fields were added. test_health.py checks those; every other /health field must stay the same.
+HEALTH_CHANGED_ON_PURPOSE = {"status", "llm_provider", "llm_status"}
+snap["health"] = {k: v for k, v in asyncio.run(app.health_check()).model_dump().items()
+                  if k not in HEALTH_CHANGED_ON_PURPOSE}
 snap["root"] = asyncio.run(app.root())
 snap["successful_runs"] = sum(1 for r in runs.values() if r.get("success"))
 

@@ -1,5 +1,7 @@
 # Supported Query Examples
 
+> **Legacy, kept for reference.** The Fall 2025 cohort's example questions for their chatbot, moved here from `docs/` in December 2026. The current system answers the Port's 10 questions with tested queries: see the [README](../../README.md#the-ports-10-priority-questions) and [SETUP_GUIDE.md, Step 7](../SETUP_GUIDE.md#step-7-try-it).
+
 The Airfield Data Intelligence system supports 11 core query types. Below are example natural language queries for each type.
 
 ---

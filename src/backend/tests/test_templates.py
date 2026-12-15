@@ -2,7 +2,7 @@
 QUERY_MODE=templates (stage 2), without an AI API.
 
 The tested SQL for each of the Port's 10 questions runs on the real `seatac` database as the read-only user,
-and the results are compared with the team's hand-calculated ground truth (TEN_GROUND_TRUTH_ANSWERS.md,
+and the results are compared with the team's hand-calculated ground truth (docs/validation/TEN_GROUND_TRUTH_ANSWERS.md,
 reporting day 2025-08-08). The AI's only job in this mode, picking the question, is replaced by fake replies.
 Failure messages name the check, not the metric values (output rule in conftest.py).
 """
@@ -382,3 +382,15 @@ def test_provisional_notes_wording(ans):
         text = ans(q)["answer"]
         assert "_Note: Provisional: " in text and "awaiting Port confirmation." in text, f"{q} provisional note"
         assert "PENDING PORT CONFIRMATION" not in text and "PROVISIONAL" not in text, f"{q} old wording"
+
+
+def test_benchmark_script_uses_the_same_wordings():
+    """scripts/run_benchmark.py asks the running app the same 20 wordings as PHRASINGS above."""
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[3] / "scripts" / "run_benchmark.py"
+    spec = importlib.util.spec_from_file_location("run_benchmark", path)
+    bench = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bench)
+    assert bench.PHRASINGS == PHRASINGS
+    assert sorted(bench.CHECKS) == sorted(PHRASINGS)

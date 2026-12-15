@@ -7,7 +7,7 @@
 >
 > **Source data:** the Port of Seattle's Aerobahn export `August_8_and_9_2025_Anonymized.xlsx` (one sheet, 1,061 rows × 585 columns). **It is private and not in this repo.** Neither is any dump of this database: it contains real tail numbers and transponder codes. Built by [`src/database/scripts/load_aerobahn.py`](../src/database/scripts/load_aerobahn.py). Numbers below were verified on 2026-10-19 with [`check_seatac.py`](../src/database/scripts/check_seatac.py).
 >
-> ⚠️ **The chatbot does not use this database yet.** It still queries Team 6's `AIplane` until it is switched to these views.
+> **The chatbot uses this database** in templates mode (the default) and views mode, through the views below, as the read-only user `seatac_reader`. Only legacy mode still queries Team 6's tables (`AIplane_v2`).
 
 ---
 
@@ -105,7 +105,7 @@ erDiagram
 |---|---|---|---|---|
 | `flight_info_id` | BIGINT, PK | Flight Info ID | Aerobahn's flight record ID | 525 / 535 / 1 |
 | `operation` | VARCHAR(20), PK, CHECK | Operation | `Arrival`, `Departure` or `Missed Approach` (enforced by `chk_flights_operation`) | 525 / 535 / 1 |
-| `call_sign` | VARCHAR(20) | Call Sign | Radio call sign (anonymised, e.g. `QTA3199`). **Not unique** | all |
+| `call_sign` | VARCHAR(20) | Call Sign | Radio call sign, anonymised by the Port (the docs write labels such as `Flight B` instead). **Not unique** | all |
 | `carrier` | VARCHAR(20) | Carrier | Airline code (anonymised) | all |
 | `carrier_group` | VARCHAR(50) | Carrier Group | Airline group | all |
 | `aircraft_type` | VARCHAR(20), FK | Aircraft Type (FAA) | FAA type code (e.g. `B738`, `E75L`) | 524 / 533 / 1 |
@@ -207,7 +207,7 @@ View-specific reasons: `'missing scheduled take-off'` / `'missing take-off'` (`v
 | **Q3 movement-area boundary** | **Runway time counts (confirmed by the Port):** arrivals from touchdown, departures until take-off. **PENDING:** mapping Aerobahn's Movement Area Entrance/Exit events to the client's hatched-area boundary. **Limit:** one entrance/exit pair per leg, so an exit and re-entry within a leg isn't visible (0 overlapping intervals for the same flight or aircraft) |
 | **Q7 taxiway names** | **Confirmed by the Port: phonetic alphabet.** `TaxiwaySegment_B_28` = taxiway Bravo, segment 28. `v_taxiway_usage` adds `taxiway_letter`, `taxiway_name` and `segment_number`. Letters in the data: A, B, C, D, E, F, G, J, K, L, M, N, P, Q, Z (all mapped). **Tango, Hotel and Whiskey don't appear**: the export records only the one segment used to enter/exit the runway and the one for the ramp, not the whole route. One code, `TaxiwaySegment_B_SSR`, is on Bravo but has no segment number (`segment_number` NULL; meaning not confirmed). **Section-entry time (PENDING PORT):** the export has no per-segment times, so `selection_time` is a provisional proxy: departure ramp-side = movement-area entrance, departure runway-side = runway entrance, arrival runway-side = runway exit, arrival ramp-side = movement-area exit |
 | **Q10 peak hours** | **History only.** One day of data, no forecasting |
-| **Taxi-in source** | Uses Aerobahn in-block, which agrees with Surveillance in-block. The export's own taxi-in uses **AODB in-block**. Of the 3 legs that differ by more than 5 minutes, 2 are AODB in-block running 8–10 min later than Surveillance, and 1 (QTA3199) has an Aerobahn in-block 99 min after touchdown with no other source to confirm it. That leg is currently **included** |
+| **Taxi-in source** | Uses Aerobahn in-block, which agrees with Surveillance in-block. The export's own taxi-in uses **AODB in-block**. Of the 3 legs that differ by more than 5 minutes, 2 are AODB in-block running 8–10 min later than Surveillance, and 1 (Flight B) has an Aerobahn in-block 99 min after touchdown with no other source to confirm it. That leg is currently **included** |
 
 ---
 
@@ -225,7 +225,7 @@ Counts and differences only. **Metric averages are deliberately not shown**: the
 | v_runway_occupancy | 1,060 | 1,054 | missing time 6 (arr 4, dep 2) |
 | v_takeoff_delay | 535 | 533 | missing scheduled take-off 2 |
 | v_taxiway_usage | 2,120 | 2,102 | missing segment 17, missing (proxy) time 1 |
-| v_runway_activity | 1,061 | 1,059 | missed approach 1, missing runway 1 (QTA2016) |
+| v_runway_activity | 1,061 | 1,059 | missed approach 1, missing runway 1 (Flight P) |
 | v_movement_area_hourly_peak | 25 hourly rows (2025-08-07 23:00 – 2025-08-08 23:00) | intervals used 1,052 | intervals excluded 8 (missing time) |
 | v_peak_hours | 23 hourly rows, 1 local date | — | — (counts and ranks not shown) |
 | v_weight_classes | 4 rows (L, M, H, Unknown) | — | — |
@@ -246,7 +246,7 @@ No view has any negative durations. **Selection-date effect** (rows whose `selec
 
 ## `AIplane_v2` — the new data in Team 6's old layout (baseline only)
 
-To compare the **unchanged** old chatbot on the new data, [`build_aiplane_v2.py`](../src/database/scripts/build_aiplane_v2.py) builds `AIplane_v2`. It copies the table definitions **identically** from `AIplane.sql` (`aircraft_type`, `flight`, `flight_event`) and uses the original `INSTALL.md` mapping (15 flight columns, 14 event types) with `db_manager.py`'s mechanics.
+To compare the **unchanged** old chatbot on the new data, [`build_aiplane_v2.py`](../src/database/scripts/build_aiplane_v2.py) builds `AIplane_v2`. It copies the table definitions **identically** from [`AIplane_schema.sql`](../src/database/data/AIplane_schema.sql) (Team 6's `aircraft_type`, `flight` and `flight_event`, no rows) and uses the original `INSTALL.md` mapping (15 flight columns, 14 event types) with `db_manager.py`'s mechanics.
 
 | | Result |
 |---|---|

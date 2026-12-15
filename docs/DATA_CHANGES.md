@@ -11,7 +11,7 @@
 
 | | Old: `AIplane` (Team 6) | New: `seatac` |
 |---|---|---|
-| Source | 37-column Excel extract (`src/database/data/field_mapping.xlsx`), cut down from a 593-column sample | Port export `August_8_and_9_2025_Anonymized.xlsx`: 1,061 rows × 585 columns (223 non-empty), **all kept** in `raw_flight_details` |
+| Source | 37-column Excel extract (`field_mapping.xlsx`, removed from the repo in 2026-12; its column names are in [`field_mapping_columns.csv`](../src/database/data/field_mapping_columns.csv)), cut down from a 593-column sample | Port export `August_8_and_9_2025_Anonymized.xlsx`: 1,061 rows × 585 columns (223 non-empty), **all kept** in `raw_flight_details` |
 | Operating day | 2025-08-08 | 2025-08-08 (every `sea_date`) |
 | Flight legs | **725** (358 arrivals, 367 departures) | **1,061** (525 arrivals, 535 departures, **1 missed approach**) |
 | Old legs found in the new data | — | **719 of 725** match a new leg (same call sign and operation, SEA touchdown or take-off within 2 minutes). 6 don't |
@@ -55,8 +55,8 @@
 
 - **Missed approach:** 1 row with `operation = 'Missed Approach'`. Its `flight_info_id` is shared with an arrival. It follows the arrival rule for SEA-side times and is flagged and excluded in `v_runway_activity`.
 - **E75L variant conflict:** about 93 of 340 E75L legs carry a different wake category and wingspan, likely two E175 variants under one code ([details](DB_SCHEMA.md#2b-aircraft_types--one-row-per-faa-type)).
-- **QTA3199 taxi-in:** an Aerobahn in-block time 99 minutes after touchdown with no second source. It is currently included in taxi-in.
-- **Confirmed by the Port (2026-10-21):** the Q2 off-block source is **Aerobahn**, and the Q7 segment codes use the **phonetic alphabet**.
+- **Flight B taxi-in:** an Aerobahn in-block time 99 minutes after touchdown with no second source. It is currently included in taxi-in.
+- **Confirmed by the Port:** the Q2 off-block source is **Aerobahn** (2026-10-19), and the Q7 segment codes use the **phonetic alphabet** (2026-10-21). The team recorded both here on 2026-10-21.
 - **Still pending Port confirmation:** the Q3 movement-area boundary mapping, and the meaning of the code `TaxiwaySegment_B_SSR`.
 
 ## Baseline database: `AIplane_v2`

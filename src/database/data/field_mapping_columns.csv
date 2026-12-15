@@ -1,0 +1,38 @@
+position,column_name
+1,Aircraft Type (AODB)
+2,Weight Class (ICAO)
+3,Wake Category (Aerobahn)
+4,Wingspan (feet)
+5,Wingspan (meters)
+6,Flight ID
+7,Gate Assigned (Aerobahn)
+8,Aircraft Type (AODB)
+9,Call Sign
+10,Flight Number
+11,Registration (AODB)
+12,Origination Airport (ICAO)
+13,Destination Airport (ICAO)
+14,Departure Procedure (Filed)
+15,Flight Origination Date (AODB)
+16,Estimated Take Off Time (ATC) (US Pacific)
+17,Actual Take Off Time (Aerobahn) (US Pacific)
+18,Estimated Landing Time (ATC) (US Pacific)
+19,Actual Landing Time (Aerobahn) (US Pacific)
+20,Operation
+21,Actual Landing Time (Aerobahn) (US Pacific)
+22,Runway Exit Time (US Pacific)
+23,Movement Area Entrance Time (US Pacific)
+24,Movement Area Entrance Time (US Pacific)
+25,Movement Area Exit Time (US Pacific)
+26,Estimated In Block Time (ATC) (US Pacific)
+27,Actual In Block Time (Aerobahn) (US Pacific)
+28,Actual Start of Boarding Time (Aerobahn) (US Pacific)
+29,Scheduled Off Block Time (Aerobahn) (US Pacific)
+30,Actual Off Block Time (Aerobahn) (US Pacific)
+31,Movement Area Exit Time (US Pacific)
+32,Runway Entrance Time (US Pacific)
+33,Estimated Take Off Time (ATC) (US Pacific)
+34,Actual Take Off Time (Aerobahn) (US Pacific)
+35,Scheduled Take Off Time (Aerobahn) (US Pacific)
+36,Runway Assigned (Aerobahn)
+37,Taxiway Used to Enter Exit Runway
