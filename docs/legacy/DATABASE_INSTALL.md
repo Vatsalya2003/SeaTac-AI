@@ -105,8 +105,8 @@ Stores flight records.
 | Column | Type | Description | Example |
 |--------|------|-------------|---------|
 | id | INT PRIMARY KEY AUTO_INCREMENT | Unique record ID | 1, 2, 3... |
-| call_sign | VARCHAR(20) | Flight call sign | 'QTA328' |
-| flight_ID | VARCHAR(20) | Flight identifier | 'QTA328' |
+| call_sign | VARCHAR(20) | Flight call sign | 'Flight X' |
+| flight_ID | VARCHAR(20) | Flight identifier | 'Flight X' |
 | aircraft_type | VARCHAR(10) | Aircraft type (FK) | 'B739' |
 | flight_number | INT | Flight number | 328 |
 | aircraft_registration | VARCHAR(20) | Aircraft registration | 'N12345' |
@@ -130,7 +130,7 @@ Stores timestamped events (multiple events per flight).
 | Column | Type | Description | Example |
 |--------|------|-------------|---------|
 | id | INT PRIMARY KEY AUTO_INCREMENT | Unique event ID | 1, 2, 3... |
-| call_sign | VARCHAR(20) | Links to flight | 'QTA328' |
+| call_sign | VARCHAR(20) | Links to flight | 'Flight X' |
 | operation | ENUM('DEPARTURE','ARRIVAL') | Operation type | 'DEPARTURE' |
 | event_type | VARCHAR(50) | Event name | 'Actual_Take_Off' |
 | event_time | DATETIME | Event timestamp | '2025-08-08 05:18:00' |
@@ -235,9 +235,9 @@ A21N          | M            | D             | 117.45          | 35.80
 **Sample Data (First 3 records):**
 ```
 Call Sign | Flight ID | Flight Number | Operation | Origin | Destination
-QTA328    | QTA328    | 328           | Departure | KSEA   | KORD
-QTA367    | QTA367    | 367           | Departure | KSEA   | KIAD
-QTA536    | QTA536    | 536           | Departure | KSEA   | KBOS
+Flight X    | Flight X    | 328           | Departure | KSEA   | KORD
+Flight AE    | Flight AE    | 367           | Departure | KSEA   | KIAD
+Flight Y    | Flight Y    | 536           | Departure | KSEA   | KBOS
 ```
 
 **Total:** 725 flight records
@@ -290,16 +290,16 @@ For each row in Excel:
 
 **Example:**
 
-If a row has Call Sign='QTA328', Operation='Departure', Gate='Gate_N14', Runway='34R', Taxiway='TaxiwaySegment_B_28', and 3 non-null time values, it will generate 3 separate event records:
+If a row has Call Sign='Flight X', Operation='Departure', Gate='Gate_N14', Runway='34R', Taxiway='TaxiwaySegment_B_28', and 3 non-null time values, it will generate 3 separate event records:
 
 ```
-Record 1: call_sign='QTA328', operation='DEPARTURE', event_type='Actual_Off_Block',
+Record 1: call_sign='Flight X', operation='DEPARTURE', event_type='Actual_Off_Block',
           event_time='2025-08-08 23:43:04', event_source='Aerobahn', location='Gate_N14'
 
-Record 2: call_sign='QTA328', operation='DEPARTURE', event_type='Movement_Area_Entrance',
+Record 2: call_sign='Flight X', operation='DEPARTURE', event_type='Movement_Area_Entrance',
           event_time='2025-08-08 23:48:12', event_source='Aerobahn', location='TaxiwaySegment_B_28'
 
-Record 3: call_sign='QTA328', operation='DEPARTURE', event_type='Actual_Take_Off',
+Record 3: call_sign='Flight X', operation='DEPARTURE', event_type='Actual_Take_Off',
           event_time='2025-08-08 23:55:30', event_source='Aerobahn', location='34R'
 ```
 
@@ -474,7 +474,7 @@ SELECT
     fe.location
 FROM flight f
 JOIN flight_event fe ON f.call_sign = fe.call_sign
-WHERE f.call_sign = 'QTA328'
+WHERE f.call_sign = 'Flight X'
 ORDER BY fe.event_time;
 ```
 

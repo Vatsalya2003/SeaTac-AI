@@ -98,7 +98,7 @@ Individual flight records.
 | Column | Type | Description |
 |--------|------|-------------|
 | `id` | INT PK | Auto-increment ID |
-| `call_sign` | VARCHAR(20) | Flight identifier (QTA328) |
+| `call_sign` | VARCHAR(20) | Flight identifier (Flight X) |
 | `aircraft_type` | VARCHAR(20) FK | Links to aircraft_type |
 | `flight_number` | VARCHAR(20) | Flight number |
 | `operation` | ENUM | DEPARTURE or ARRIVAL |

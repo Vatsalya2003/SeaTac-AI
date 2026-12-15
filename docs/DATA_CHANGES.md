@@ -55,7 +55,7 @@
 
 - **Missed approach:** 1 row with `operation = 'Missed Approach'`. Its `flight_info_id` is shared with an arrival. It follows the arrival rule for SEA-side times and is flagged and excluded in `v_runway_activity`.
 - **E75L variant conflict:** about 93 of 340 E75L legs carry a different wake category and wingspan, likely two E175 variants under one code ([details](DB_SCHEMA.md#2b-aircraft_types--one-row-per-faa-type)).
-- **QTA3199 taxi-in:** an Aerobahn in-block time 99 minutes after touchdown with no second source. It is currently included in taxi-in.
+- **Flight B taxi-in:** an Aerobahn in-block time 99 minutes after touchdown with no second source. It is currently included in taxi-in.
 - **Confirmed by the Port:** the Q2 off-block source is **Aerobahn** (2026-10-19), and the Q7 segment codes use the **phonetic alphabet** (2026-10-21). The team recorded both here on 2026-10-21.
 - **Still pending Port confirmation:** the Q3 movement-area boundary mapping, and the meaning of the code `TaxiwaySegment_B_SSR`.
 

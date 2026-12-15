@@ -203,7 +203,7 @@ It writes each response, a per-case results file and `summary.txt` to `--out`, a
 
 ## Data
 
-**No Port flight records are in this repo:** no export, no database dump and no record-level extract. What is committed is structure and results: table layouts and column names (`docs/seatac_schema.sql`, `src/database/data/`), the SQL and code, and summary numbers such as averages and counts. A few individual call signs, already anonymized by the Port, are quoted as examples in the docs; one database test and one exclusion rule in `metric_rules.yaml` need them.
+**No Port flight records are in this repo:** no export, no database dump and no record-level extract. What is committed is structure and results: table layouts and column names (`docs/seatac_schema.sql`, `src/database/data/`), the SQL and code, and summary numbers such as averages and counts. Call signs in the docs are written as labels (`Flight A`, `Flight B`, …). Only one database test, `src/database/tests/test_04_edge_cases.py`, contains two real call signs (already anonymized by the Port), because it looks those flights up in the data.
 
 The Port’s export contains real aircraft tail numbers and transponder codes, so it is shared privately within the team. Never commit it, or any dump of the `seatac` or `AIplane_v2` databases. `.gitignore` blocks the usual file names. Team 6’s `AIplane.sql` dump and `field_mapping.xlsx` extract held Port flight records and were removed in December 2026.
 

@@ -58,7 +58,7 @@ One row per flight leg that touches SEA. 367 departures and 358 arrivals.
 | Column | Type | What it means | Notes and gotchas |
 |---|---|---|---|
 | `id` | `INT` auto-increment, **primary key** | Internal row number | The **only** truly unique identifier for a flight. Values start around 2111 (left over from earlier imports) |
-| `call_sign` | `VARCHAR(20)`, not null | The radio identifier air traffic control uses, e.g. `QTA328` | ⚠️ **Not unique.** 63 call signs appear more than once (see issues) |
+| `call_sign` | `VARCHAR(20)`, not null | The radio identifier air traffic control uses (written as labels such as `Flight X` in these docs) | ⚠️ **Not unique.** 63 call signs appear more than once (see issues) |
 | `flight_ID` | `VARCHAR(20)` | The flight identifier from the source export | Identical to `call_sign` in every row, so it adds no information |
 | `aircraft_type` | `VARCHAR(20)`, FK → `aircraft_type` | Which aircraft model flew this leg | Never null. 9 originally-missing values were filled with `UNKNOWN_###` |
 | `flight_number` | `VARCHAR(20)` | The number part of the flight, e.g. `'328'` | Stored as text even though it's numeric |
@@ -69,7 +69,7 @@ One row per flight leg that touches SEA. 367 departures and 358 arrivals.
 | `flight_origination_date` | `DATE` | The flight's operating date according to AODB (the Port's operations database) | **Only filled for departures.** It is null for all 358 arrivals |
 | `schedule_departure` | `DATETIME` | Scheduled **off-block** time: when the plane was due to push back from its gate | From "Scheduled Off Block Time (Aerobahn)". For arrivals, this is the push-back at the *other* airport |
 | `actual_departure` | `DATETIME` | Actual off-block time | From "Actual Off Block Time (Aerobahn)" |
-| `schedule_arrival` | `DATETIME` | Despite the name, this is **ATC's *estimated* in-block time**, not a schedule | From "Estimated In Block Time (ATC)" ([INSTALL.md mapping](../../src/database/INSTALL.md)). The name is misleading |
+| `schedule_arrival` | `DATETIME` | Despite the name, this is **ATC's *estimated* in-block time**, not a schedule | From "Estimated In Block Time (ATC)" ([INSTALL.md mapping](DATABASE_INSTALL.md)). The name is misleading |
 | `actual_arrival` | `DATETIME` | Actual **in-block** time: when the plane parked at the gate | 142 nulls |
 | `operation` | `ENUM('DEPARTURE','ARRIVAL')` | Whether this leg is **leaving** SEA or **arriving** at SEA | Always set. It is the key to interpreting everything else in the row |
 
@@ -147,10 +147,10 @@ For a visual definition of hold time, taxi time and gate-rest time, see `OLD Dat
 Each item below is a fact checked against the data unless it's marked ⚠️.
 
 1. **`call_sign` is not unique in `flight`, and there's no proper flight key in `flight_event`.**
-   660 distinct call signs across 725 rows. In 53 cases the same call sign has one arrival and one departure; that's the intended design, per [INSTALL.md](../../src/database/INSTALL.md). But **10 call signs have two legs with the *same* operation**: 6 are DEPARTURE twice, 2 ARRIVAL twice, and 2 have three legs. Examples: `QTA1201`, `QTA328`, `QTA536`. Their events are duplicated too. Any join on `call_sign` (+ `operation`) **multiplies rows** for these flights and skews averages and counts.
+   660 distinct call signs across 725 rows. In 53 cases the same call sign has one arrival and one departure; that's the intended design, per [DATABASE_INSTALL.md](DATABASE_INSTALL.md). But **10 call signs have two legs with the *same* operation**: 6 are DEPARTURE twice, 2 ARRIVAL twice, and 2 have three legs. Examples: `Flight U`, `Flight X`, `Flight Y`. Their events are duplicated too. Any join on `call_sign` (+ `operation`) **multiplies rows** for these flights and skews averages and counts.
    *Fix idea:* add `flight_event.flight_id` referencing `flight.id`, and join on that.
 2. **No foreign key from `flight_event` to `flight`**, so events can point at flights that don't exist. This follows from issue 1: you can't make a foreign key to a non-unique column.
-3. **The location trap: events at the *other* airport are tagged with SEA locations.** The import script chooses `location` by event *category* (gate events get the SEA gate, runway events get the SEA runway) no matter where the event happened. Example: departure `QTA1004` (SEA → Spokane) has an `Actual_Landing` at 21:00 with location `34R` and an `Actual_In_Block` at `Gate_N5`. Both actually happened in Spokane.
+3. **The location trap: events at the *other* airport are tagged with SEA locations.** The import script chooses `location` by event *category* (gate events get the SEA gate, runway events get the SEA runway) no matter where the event happened. Example: departure `Flight AD` (SEA → Spokane) has an `Actual_Landing` at 21:00 with location `34R` and an `Actual_In_Block` at `Gate_N5`. Both actually happened in Spokane.
    **Rule of thumb:** only these events happened at SEA:
    - **DEPARTURE rows:** boarding, off-block, movement-area entrance, runway entrance, take-off.
    - **ARRIVAL rows:** landing, runway exit, movement-area exit, in-block.
@@ -161,7 +161,7 @@ Each item below is a fact checked against the data unless it's marked ⚠️.
    - **No flight has both**, and `Movement_Area_Entrance`/`Exit` follow the same count pattern.
    The Spring 2026 team called this an ~50% gap in the source data (mid-term PDF p.4) affecting questions 3, 4 and 9. ⚠️ Our reading is different. It looks *structural*: the export only records the SEA-side runway crossing for each leg, i.e. entry for takeoffs and exit for landings. So these questions need per-operation formulas, not "exit − entrance" (see the formulas above). Confirm with the Port before relying on this.
 5. **The ramp event types exist but have no data.** Commit `7c13e84` (Jo, 2026-03-24) added `North/South_Ramp_Enter/Exit` to the `event_type` enum, but the committed dump contains zero such rows. The matching import-script change (`7feb7e9`) can't run against the committed Excel file; see [DEVELOPER_GUIDE.md](../DEVELOPER_GUIDE.md#25-rebuilding-the-database-from-excel-and-why-it-currently-fails).
-6. **Made-up aircraft types.** `UNKNOWN_001` (2 flights) and `UNKNOWN_002` (7 flights) were created by `db_manager.py fix-nulls` for flights with no aircraft type, grouped by matching weight, wake and wingspan ([INSTALL.md Step 4](../../src/database/INSTALL.md)). They show up in "by aircraft type" results.
+6. **Made-up aircraft types.** `UNKNOWN_001` (2 flights) and `UNKNOWN_002` (7 flights) were created by `db_manager.py fix-nulls` for flights with no aircraft type, grouped by matching weight, wake and wingspan ([INSTALL.md Step 4](DATABASE_INSTALL.md)). They show up in "by aircraft type" results.
 7. **Misleading column names.** `schedule_arrival` holds an ATC *estimate*. `flight_ID` just duplicates `call_sign`. `flight_number` is text.
 8. **The database name is inconsistent.** The dump creates `AIplane`. `app_optimized.py` defaults to `AIplane`, but `app.py` and `backend/setup.sh` use `aiplane`. On Linux, MySQL database names are usually case-sensitive, so the wrong one fails. ⚠️ On macOS it usually works either way.
 9. **Needs MySQL 8 or later.** The dump uses the `utf8mb4_0900_ai_ci` collation, which exists only in MySQL 8+. It was dumped from MySQL **9.5.0**. [`database/README.md`](../../src/database/README.md) says MariaDB 10.5+ works. ⚠️ That's probably false because of this collation.

@@ -78,7 +78,7 @@ def test_missed_approach_flagged_and_not_counted(db, report):
 
 
 def test_missing_runway_excluded_from_q9_but_counted_in_q10(db, excel, report):
-    """A take-off or landing with no runway (QTA2016 in this data) is left out of per-runway counts (Q9,
+    """A take-off or landing with no runway (Flight P in this data) is left out of per-runway counts (Q9,
     exclusion_reason 'missing runway') but still counted in its hour in v_peak_hours (Q10 needs no runway)."""
     no_runway = excel["Runway"].isna() & excel["Operation"].isin(["Arrival", "Departure"])
     keys = [(int(i), op) for i, op in zip(excel.loc[no_runway, "Flight Info ID"], excel.loc[no_runway, "Operation"])]
