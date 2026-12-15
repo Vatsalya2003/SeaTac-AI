@@ -164,7 +164,7 @@ Each item below is a fact checked against the data unless it's marked ⚠️.
 6. **Made-up aircraft types.** `UNKNOWN_001` (2 flights) and `UNKNOWN_002` (7 flights) were created by `db_manager.py fix-nulls` for flights with no aircraft type, grouped by matching weight, wake and wingspan ([INSTALL.md Step 4](DATABASE_INSTALL.md)). They show up in "by aircraft type" results.
 7. **Misleading column names.** `schedule_arrival` holds an ATC *estimate*. `flight_ID` just duplicates `call_sign`. `flight_number` is text.
 8. **The database name is inconsistent.** The dump creates `AIplane`. `app_optimized.py` defaults to `AIplane`, but `app.py` and `backend/setup.sh` use `aiplane`. On Linux, MySQL database names are usually case-sensitive, so the wrong one fails. ⚠️ On macOS it usually works either way.
-9. **Needs MySQL 8 or later.** The dump uses the `utf8mb4_0900_ai_ci` collation, which exists only in MySQL 8+. It was dumped from MySQL **9.5.0**. [`database/README.md`](../../src/database/README.md) says MariaDB 10.5+ works. ⚠️ That's probably false because of this collation.
+9. **Needs MySQL 8 or later.** The dump uses the `utf8mb4_0900_ai_ci` collation, which exists only in MySQL 8+. It was dumped from MySQL **9.5.0**. The old database README ([`DATABASE_README.md`](DATABASE_README.md)) says MariaDB 10.5+ works. ⚠️ That's probably false because of this collation.
 10. **The docs are stale about the schema.** The READMEs describe the event types as 14 (there are now 18), call `flight_event.call_sign` an "FK" (it isn't), and give column types that differ from the dump (e.g. `DECIMAL(10,2)` vs the real `DECIMAL(8,5)`). When they disagree, trust `AIplane.sql`.
 
 ## Data quality facts

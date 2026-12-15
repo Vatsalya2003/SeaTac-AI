@@ -66,7 +66,7 @@ How a request moves through this is explained step by step in [DEVELOPER_GUIDE.m
 
 **Listed in `package.json` but not used by our code:** `react-chartjs-2`, `recharts` (only in the unused shadcn `ui/chart.tsx`), `highlight.js`, `rehype-highlight`, `react-hook-form`, `embla-carousel-react`, `cmdk`, `vaul`, `input-otp`, `react-day-picker` and others. These are leftovers from the template.
 
-**Other mismatches:** `@types/react ^19` is used with React 18; unlikely to matter, but noted. The frontend reads the backend address from **`VITE_API_URL`** ([`src/api/query.ts`](../src/frontend/src/api/query.ts)), while [`frontend/README.md`](../src/frontend/README.md) says `VITE_API_BASE_URL`. The code wins.
+**Other mismatches:** `@types/react ^19` is used with React 18; unlikely to matter, but noted. The frontend reads the backend address from **`VITE_API_URL`** ([`src/api/query.ts`](../src/frontend/src/api/query.ts)), while the old frontend README ([`docs/legacy/FRONTEND_README.md`](legacy/FRONTEND_README.md)) says `VITE_API_BASE_URL`. The code wins.
 
 ---
 
